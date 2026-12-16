@@ -1,4 +1,5 @@
 import type { InternalAxiosRequestConfig } from 'axios';
+import { HTTP_HEADERS } from '../constants/axios.constants';
 
 export const requestInterceptor = (
   config: InternalAxiosRequestConfig,
@@ -7,8 +8,8 @@ export const requestInterceptor = (
   config.withCredentials = true;
 
   // Preserve an explicitly configured Accept header
-  if (!config.headers.has('Accept')) {
-    config.headers.set('Accept', 'application/json');
+  if (!config.headers.has(HTTP_HEADERS.ACCEPT_KEY)) {
+    config.headers.set(HTTP_HEADERS.ACCEPT_KEY, HTTP_HEADERS.APPLICATION_JSON);
   }
 
   return config;

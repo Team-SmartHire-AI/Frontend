@@ -4,6 +4,13 @@ import axios, {
   type AxiosResponse,
 } from 'axios';
 import type { ApiErrorResponse } from '../../../types/api.types';
+import {
+  API_ERROR_KINDS,
+  API_ERROR_MESSAGES,
+  AXIOS_ERROR_CODES,
+  HTTP_HEADERS,
+  HTTP_STATUS,
+} from '../constants/axios.constants';
 import { API_ENDPOINTS } from '../endpoints';
 import type {
   NormalizedApiError,
@@ -28,18 +35,21 @@ const shouldSkipAuthRefresh = (config?: RetryableAxiosRequestConfig): boolean =>
 
 const isTimeoutError = (error: AxiosError<ApiErrorResponse>): boolean => {
   return (
-    error.code === 'ECONNABORTED' ||
-    error.code === 'ETIMEDOUT' ||
+    error.code === AXIOS_ERROR_CODES.TIMEOUT_ABORTED ||
+    error.code === AXIOS_ERROR_CODES.TIMEOUT_EXCEEDED ||
     error.message.toLowerCase().includes('timeout')
   );
 };
 
 export const normalizeAxiosError = (error: unknown): NormalizedApiError => {
-  if (axios.isCancel(error) || (axios.isAxiosError(error) && error.code === 'ERR_CANCELED')) {
+  if (
+    axios.isCancel(error) ||
+    (axios.isAxiosError(error) && error.code === AXIOS_ERROR_CODES.CANCELLED)
+  ) {
     return {
-      kind: 'CANCELLED_ERROR',
-      message: 'Request was cancelled.',
-      code: axios.isAxiosError(error) ? error.code : 'ERR_CANCELED',
+      kind: API_ERROR_KINDS.CANCELLED,
+      message: API_ERROR_MESSAGES.CANCELLED,
+      code: axios.isAxiosError(error) ? error.code : AXIOS_ERROR_CODES.CANCELLED,
       isCancelled: true,
       originalError: error,
     };
@@ -47,8 +57,8 @@ export const normalizeAxiosError = (error: unknown): NormalizedApiError => {
 
   if (!axios.isAxiosError<ApiErrorResponse>(error)) {
     return {
-      kind: 'UNKNOWN_ERROR',
-      message: error instanceof Error ? error.message : 'An unexpected error occurred.',
+      kind: API_ERROR_KINDS.UNKNOWN,
+      message: error instanceof Error ? error.message : API_ERROR_MESSAGES.UNKNOWN,
       isCancelled: false,
       originalError: error,
     };
@@ -58,8 +68,8 @@ export const normalizeAxiosError = (error: unknown): NormalizedApiError => {
   if (error.response) {
     const { status, data } = error.response;
     return {
-      kind: 'HTTP_ERROR',
-      message: data?.message || error.message || 'Request failed.',
+      kind: API_ERROR_KINDS.HTTP,
+      message: data?.message || error.message || API_ERROR_MESSAGES.REQUEST_FAILED,
       status,
       code: error.code,
       data,
@@ -71,8 +81,8 @@ export const normalizeAxiosError = (error: unknown): NormalizedApiError => {
   // Timeout error: request was sent but timed out before a response arrived
   if (isTimeoutError(error)) {
     return {
-      kind: 'TIMEOUT_ERROR',
-      message: 'Request timed out. Please try again.',
+      kind: API_ERROR_KINDS.TIMEOUT,
+      message: API_ERROR_MESSAGES.TIMEOUT,
       code: error.code,
       isCancelled: false,
       originalError: error,
@@ -82,8 +92,8 @@ export const normalizeAxiosError = (error: unknown): NormalizedApiError => {
   // Network error: request was sent but no response was received (e.g. server unreachable, CORS, or offline)
   if (error.request) {
     return {
-      kind: 'NETWORK_ERROR',
-      message: 'Unable to reach the server. Please try again later.',
+      kind: API_ERROR_KINDS.NETWORK,
+      message: API_ERROR_MESSAGES.NETWORK,
       code: error.code,
       isCancelled: false,
       originalError: error,
@@ -91,8 +101,8 @@ export const normalizeAxiosError = (error: unknown): NormalizedApiError => {
   }
 
   return {
-    kind: 'UNKNOWN_ERROR',
-    message: error.message || 'An unexpected error occurred.',
+    kind: API_ERROR_KINDS.UNKNOWN,
+    message: error.message || API_ERROR_MESSAGES.UNKNOWN,
     code: error.code,
     isCancelled: false,
     originalError: error,
@@ -114,7 +124,7 @@ export const createResponseErrorInterceptor = (
     }
 
     const originalRequest = error.config as RetryableAxiosRequestConfig;
-    const isUnauthorized = error.response.status === 401;
+    const isUnauthorized = error.response.status === HTTP_STATUS.UNAUTHORIZED;
 
     if (!isUnauthorized || shouldSkipAuthRefresh(originalRequest)) {
       return Promise.reject(normalizeAxiosError(error));
@@ -132,8 +142,8 @@ export const createResponseErrorInterceptor = (
           timeout: axiosInstance.defaults.timeout,
           withCredentials: true,
           headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
+            [HTTP_HEADERS.CONTENT_TYPE_KEY]: HTTP_HEADERS.APPLICATION_JSON,
+            [HTTP_HEADERS.ACCEPT_KEY]: HTTP_HEADERS.APPLICATION_JSON,
           },
         },
       );

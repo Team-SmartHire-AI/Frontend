@@ -1,17 +1,13 @@
 import type { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import type { ApiErrorResponse } from '../../../types/api.types';
+import type { API_ERROR_KINDS } from '../constants/axios.constants';
 
 export interface RetryableAxiosRequestConfig extends InternalAxiosRequestConfig {
   _retry?: boolean;
   _skipAuthRefresh?: boolean;
 }
 
-export type ApiErrorKind =
-  | 'HTTP_ERROR'
-  | 'TIMEOUT_ERROR'
-  | 'NETWORK_ERROR'
-  | 'CANCELLED_ERROR'
-  | 'UNKNOWN_ERROR';
+export type ApiErrorKind = (typeof API_ERROR_KINDS)[keyof typeof API_ERROR_KINDS];
 
 export interface NormalizedApiError {
   kind: ApiErrorKind;
