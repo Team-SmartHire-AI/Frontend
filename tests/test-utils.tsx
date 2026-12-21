@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import type { PropsWithChildren, ReactElement } from 'react';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
+import { rootReducer } from '../src/store/rootReducer';
 
 export interface RenderWithProvidersOptions extends Omit<RenderOptions, 'wrapper'> {
   route?: string;
@@ -11,7 +12,7 @@ export interface RenderWithProvidersOptions extends Omit<RenderOptions, 'wrapper
 
 export function createTestStore() {
   return configureStore({
-    reducer: {},
+    reducer: rootReducer,
   });
 }
 
