@@ -6,7 +6,8 @@ export type ButtonVariant =
   | 'green'
   | 'red'
   | 'tealOutline'
-  | 'purpleText';
+  | 'purpleText'
+  | 'neutral';
 
 export type ButtonSize = 'sm' | 'md' | 'lg';
 

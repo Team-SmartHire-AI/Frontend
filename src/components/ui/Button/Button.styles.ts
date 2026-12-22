@@ -16,6 +16,8 @@ export const BUTTON_VARIANT_CLASSES: Record<ButtonVariant, string> = {
     'bg-[#ffffff] text-[#168c8c] border border-[#168c8c] hover:bg-[#f0fafa] active:bg-[#e1f5f5]',
   purpleText:
     'bg-[#ffffff] text-[#6c5ce7] hover:bg-[#f4f2ff] active:bg-[#e8e4fe]',
+  neutral:
+    'bg-[#f4f5f8] text-[#1d3157] hover:bg-[#eceef3] active:bg-[#e2e5ed]',
 };
 
 export const BUTTON_SIZE_CLASSES: Record<ButtonSize, string> = {
