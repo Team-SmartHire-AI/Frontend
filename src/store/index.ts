@@ -1,7 +1,8 @@
 import { configureStore } from '@reduxjs/toolkit';
+import { rootReducer } from './rootReducer';
 
 export const store = configureStore({
-    reducer: {},
+    reducer: rootReducer,
 });
 
 // Infer types from the store itself
