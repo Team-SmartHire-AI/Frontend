@@ -1,5 +1,5 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
-import { LoginPage } from '../features/auth';
+import { LoginPage, RecruiterRegisterPage } from '../features/auth';
 import { ROUTES } from './routes';
 
 export const router = createBrowserRouter([
@@ -10,6 +10,10 @@ export const router = createBrowserRouter([
   {
     path: ROUTES.LOGIN,
     element: <LoginPage />,
+  },
+  {
+    path: ROUTES.RECRUITER_REGISTER,
+    element: <RecruiterRegisterPage />,
   },
 
   // Add feature, auth, or protected layout routes here

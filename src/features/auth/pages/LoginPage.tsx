@@ -1,8 +1,10 @@
 import { Controller } from 'react-hook-form';
 import { Alert, Button, Input } from '../../../components/ui';
+import {
+  EMAIL_PATTERN,
+  PASSWORD_VALIDATION_RULES,
+} from '../constants/authValidation';
 import { useLogin } from '../hooks/useLogin';
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const GoogleIcon = () => (
   <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
@@ -125,13 +127,7 @@ export const LoginPage = () => {
                 <Controller
                   name="password"
                   control={control}
-                  rules={{
-                    required: 'Password is required',
-                    minLength: {
-                      value: 6,
-                      message: 'Password must be at least 6 characters',
-                    },
-                  }}
+                  rules={PASSWORD_VALIDATION_RULES}
                   render={({ field, fieldState }) => (
                     <Input
                       label="Password"
