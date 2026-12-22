@@ -1,14 +1,15 @@
-import { createBrowserRouter } from 'react-router-dom';
+import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { LoginPage } from '../features/auth';
 import { ROUTES } from './routes';
 
 export const router = createBrowserRouter([
   {
     path: ROUTES.HOME,
-    element: (
-      <main className="min-h-screen bg-[#f7f8fb] text-[#1d3157] flex items-center justify-center p-6">
-        <h1 className="text-2xl font-bold">SmartHire AI</h1>
-      </main>
-    )
+    element: <Navigate to={ROUTES.LOGIN} replace />,
+  },
+  {
+    path: ROUTES.LOGIN,
+    element: <LoginPage />,
   },
 
   // Add feature, auth, or protected layout routes here
