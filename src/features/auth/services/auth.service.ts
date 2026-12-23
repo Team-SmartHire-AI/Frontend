@@ -27,7 +27,7 @@ export const authService = {
   ): Promise<ApiResponse<RecruiterRegisterResponseData>> {
     const response = await axiosInstance.post<
       ApiResponse<RecruiterRegisterResponseData>
-    >(API_ENDPOINTS.AUTH.REGISTER, payload);
+    >(API_ENDPOINTS.AUTH.RECRUITER_REGISTER, payload);
     return response.data;
   },
 
@@ -46,5 +46,9 @@ export const authService = {
       payload,
     );
     return response.data;
+  },
+
+  async logout(): Promise<void> {
+    await axiosInstance.post(API_ENDPOINTS.AUTH.LOGOUT);
   },
 };

@@ -2,6 +2,7 @@ import { createSlice } from '@reduxjs/toolkit';
 import type { AuthState } from '../types/auth.types';
 import {
   loginThunk,
+  logoutThunk,
   registerRecruiterThunk,
   resendOtpThunk,
   verifyOtpThunk,
@@ -9,6 +10,7 @@ import {
 
 const initialState: AuthState = {
   user: null,
+  accessToken: null,
   isAuthenticated: false,
   loading: false,
   error: null,
@@ -23,6 +25,7 @@ const authSlice = createSlice({
     },
     logout(state) {
       state.user = null;
+      state.accessToken = null;
       state.isAuthenticated = false;
       state.error = null;
     },
@@ -36,6 +39,7 @@ const authSlice = createSlice({
       .addCase(loginThunk.fulfilled, (state, action) => {
         state.loading = false;
         state.user = action.payload.user;
+        state.accessToken = action.payload.accessToken;
         state.isAuthenticated = true;
         state.error = null;
       })
@@ -87,6 +91,23 @@ const authSlice = createSlice({
         state.error =
           action.payload ??
           'Failed to resend verification code. Please try again.';
+      })
+      .addCase(logoutThunk.pending, (state) => {
+        state.loading = true;
+      })
+      .addCase(logoutThunk.fulfilled, (state) => {
+        state.user = null;
+        state.accessToken = null;
+        state.isAuthenticated = false;
+        state.loading = false;
+        state.error = null;
+      })
+      .addCase(logoutThunk.rejected, (state) => {
+        state.user = null;
+        state.accessToken = null;
+        state.isAuthenticated = false;
+        state.loading = false;
+        state.error = null;
       });
   },
 });

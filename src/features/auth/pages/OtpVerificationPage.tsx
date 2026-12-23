@@ -1,4 +1,5 @@
 import { Alert, Button } from '../../../components/ui';
+import { AuthBrandingPanel } from '../common';
 import { useOtpVerification } from '../hooks/useOtpVerification';
 
 export const OtpVerificationPage = () => {
@@ -22,30 +23,11 @@ export const OtpVerificationPage = () => {
   } = useOtpVerification();
 
   return (
-    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-[#ffffff]">
-      {/* Left Branding Panel */}
-      <aside className="lg:col-span-5 bg-[#121f3d] text-[#ffffff] flex flex-col px-10 py-10 lg:px-14 lg:py-12">
-        <div className="text-3xl font-bold tracking-tight">SmartHire</div>
-
-        <div className="flex-1 flex flex-col items-center justify-center py-12">
-          <div className="max-w-md space-y-4">
-            <h1 className="text-xl lg:text-[34px] font-bold leading-tight tracking-tight text-[#ffffff]">
-              Where Talent Meets Opportunity.
-            </h1>
-
-            <div className="space-y-1.5 text-sm leading-relaxed text-[#b6c2d9]">
-              <p>A Smarter Way to Hire. A Better Way to Grow.</p>
-              <p>
-                Bringing great people and great opportunities together through
-                intelligent hiring.
-              </p>
-            </div>
-          </div>
-        </div>
-      </aside>
+    <div className="min-h-screen grid grid-cols-1 md:grid-cols-12 bg-[#ffffff]">
+      <AuthBrandingPanel />
 
       {/* Right OTP Verification Panel */}
-      <main className="lg:col-span-7 flex flex-col justify-between px-6 py-10 sm:px-12 lg:px-20 lg:py-12">
+      <main className="md:col-span-7 flex flex-col justify-between px-6 py-10 sm:px-12 lg:px-20 lg:py-12">
         <div className="flex-1 flex items-center justify-center">
           <div className="w-full max-w-[440px]">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6c5ce7]">

@@ -14,7 +14,16 @@ import type {
 
 function extractErrorMessage(error: unknown, fallbackMessage: string): string {
   if (isAxiosError<ApiErrorResponse>(error)) {
-    return error.response?.data?.message ?? error.message ?? fallbackMessage;
+    const apiError = error.response?.data;
+    const details = apiError?.error?.details;
+    if (
+      Array.isArray(details) &&
+      details.length > 0 &&
+      typeof details[0]?.message === 'string'
+    ) {
+      return details[0].message;
+    }
+    return apiError?.message ?? error.message ?? fallbackMessage;
   }
   return 'An unexpected error occurred. Please try again.';
 }
@@ -86,3 +95,14 @@ export const resendOtpThunk = createAsyncThunk<
     );
   }
 });
+
+export const logoutThunk = createAsyncThunk<void, void>(
+  'auth/logoutRequest',
+  async () => {
+    try {
+      await authService.logout();
+    } catch {
+      // Clear local auth session even if the server logout call fails
+    }
+  },
+);

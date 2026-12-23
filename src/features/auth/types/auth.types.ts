@@ -20,12 +20,13 @@ export interface AuthUser {
   id: string;
   name: string;
   email: string;
+  role: string;
   status: string;
 }
 
 export interface LoginResponseData {
   user: AuthUser;
-  accessToken?: string;
+  accessToken: string;
 }
 
 export interface RecruiterRegisterResponseData {
@@ -47,6 +48,7 @@ export interface ResendOtpPayload {
 
 export interface AuthState {
   user: AuthUser | null;
+  accessToken: string | null;
   isAuthenticated: boolean;
   loading: boolean;
   error: string | null;

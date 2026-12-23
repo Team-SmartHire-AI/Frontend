@@ -1,3 +1,4 @@
+export { AuthBrandingPanel } from './common';
 export { LoginPage, OtpVerificationPage, RecruiterRegisterPage } from './pages';
 export { useLogin } from './hooks/useLogin';
 export { maskEmail, useOtpVerification } from './hooks/useOtpVerification';
@@ -5,6 +6,7 @@ export { useRecruiterRegister } from './hooks/useRecruiterRegister';
 export { clearAuthError, default as authReducer, logout } from './store/authSlice';
 export {
   loginThunk,
+  logoutThunk,
   registerRecruiterThunk,
   resendOtpThunk,
   verifyOtpThunk,

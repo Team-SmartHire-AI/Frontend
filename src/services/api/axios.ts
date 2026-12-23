@@ -6,6 +6,12 @@ import {
 } from './interceptors/request.interceptor';
 import { setupResponseInterceptor } from './interceptors/response.interceptor';
 
+let authFailureHandler: (() => void) | null = null;
+
+export function registerAuthFailureHandler(handler: () => void): void {
+    authFailureHandler = handler;
+}
+
 const axiosInstance = axios.create({
     baseURL: import.meta.env.VITE_API_BASE_URL,
 
@@ -21,8 +27,9 @@ const axiosInstance = axios.create({
 
 axiosInstance.interceptors.request.use(requestInterceptor, requestErrorInterceptor);
 setupResponseInterceptor(axiosInstance, {
-    //   onAuthFailure: () => {
-    // e.g. store.dispatch(clearAuth()) or redirect to /login
-    //   },
+    onAuthFailure: () => {
+        authFailureHandler?.();
+    },
 });
+
 export default axiosInstance;

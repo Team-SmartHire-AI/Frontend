@@ -10,7 +10,7 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ROUTES } from '../../../router/routes';
 import { useAppDispatch, useAppSelector } from '../../../store/hooks';
-import { clearAuthError } from '../store/authSlice';
+import { clearAuthError, logout } from '../store/authSlice';
 import { resendOtpThunk, verifyOtpThunk } from '../store/authThunk';
 
 const OTP_LENGTH = 6;
@@ -123,7 +123,7 @@ export const useOtpVerification = () => {
   }, []);
 
   const handleVerifySubmit = useCallback(
-    (event: FormEvent<HTMLFormElement>) => {
+    async (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
       const otp = digits.join('');
 
@@ -140,9 +140,14 @@ export const useOtpVerification = () => {
       }
 
       setValidationError(null);
-      void dispatch(verifyOtpThunk({ email, otp }));
+      try {
+        await dispatch(verifyOtpThunk({ email, otp })).unwrap();
+        navigate(ROUTES.HOME, { replace: true });
+      } catch {
+        // Error state is handled by authSlice
+      }
     },
-    [digits, dispatch, email],
+    [digits, dispatch, email, navigate],
   );
 
   const handleResendCode = useCallback(() => {
@@ -163,18 +168,15 @@ export const useOtpVerification = () => {
         ? (location.state as { from: string }).from
         : null;
 
+    dispatch(logout());
+
     if (fromRoute) {
-      navigate(fromRoute);
+      navigate(fromRoute, { replace: true });
       return;
     }
 
-    if (window.history.length > 1) {
-      navigate(-1);
-      return;
-    }
-
-    navigate(ROUTES.CANDIDATE_REGISTER);
-  }, [location.state, navigate]);
+    navigate(ROUTES.RECRUITER_REGISTER, { replace: true });
+  }, [dispatch, location.state, navigate]);
 
   const formattedCountdown = `00:${String(secondsLeft).padStart(2, '0')}`;
 
