@@ -7,6 +7,9 @@ import type {
   LoginResponseData,
   RecruiterRegisterPayload,
   RecruiterRegisterResponseData,
+  ResendOtpPayload,
+  VerifyOtpPayload,
+  VerifyOtpResponseData,
 } from '../types/auth.types';
 
 function extractErrorMessage(error: unknown, fallbackMessage: string): string {
@@ -44,6 +47,41 @@ export const registerRecruiterThunk = createAsyncThunk<
       extractErrorMessage(
         error,
         'Failed to create company account. Please try again.',
+      ),
+    );
+  }
+});
+
+export const verifyOtpThunk = createAsyncThunk<
+  VerifyOtpResponseData,
+  VerifyOtpPayload,
+  { rejectValue: string }
+>('auth/verifyOtp', async (payload, { rejectWithValue }) => {
+  try {
+    const response = await authService.verifyOtp(payload);
+    return response.data;
+  } catch (error) {
+    return rejectWithValue(
+      extractErrorMessage(
+        error,
+        'Failed to verify code. Please check the code and try again.',
+      ),
+    );
+  }
+});
+
+export const resendOtpThunk = createAsyncThunk<
+  void,
+  ResendOtpPayload,
+  { rejectValue: string }
+>('auth/resendOtp', async (payload, { rejectWithValue }) => {
+  try {
+    await authService.resendOtp(payload);
+  } catch (error) {
+    return rejectWithValue(
+      extractErrorMessage(
+        error,
+        'Failed to resend verification code. Please try again.',
       ),
     );
   }

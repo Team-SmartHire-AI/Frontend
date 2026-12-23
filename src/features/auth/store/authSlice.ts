@@ -1,6 +1,11 @@
 import { createSlice } from '@reduxjs/toolkit';
 import type { AuthState } from '../types/auth.types';
-import { loginThunk, registerRecruiterThunk } from './authThunk';
+import {
+  loginThunk,
+  registerRecruiterThunk,
+  resendOtpThunk,
+  verifyOtpThunk,
+} from './authThunk';
 
 const initialState: AuthState = {
   user: null,
@@ -53,6 +58,35 @@ const authSlice = createSlice({
         state.error =
           action.payload ??
           'Failed to create company account. Please try again.';
+      })
+      .addCase(verifyOtpThunk.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(verifyOtpThunk.fulfilled, (state, action) => {
+        state.loading = false;
+        state.user = action.payload.user;
+        state.error = null;
+      })
+      .addCase(verifyOtpThunk.rejected, (state, action) => {
+        state.loading = false;
+        state.error =
+          action.payload ??
+          'Failed to verify code. Please check the code and try again.';
+      })
+      .addCase(resendOtpThunk.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(resendOtpThunk.fulfilled, (state) => {
+        state.loading = false;
+        state.error = null;
+      })
+      .addCase(resendOtpThunk.rejected, (state, action) => {
+        state.loading = false;
+        state.error =
+          action.payload ??
+          'Failed to resend verification code. Please try again.';
       });
   },
 });

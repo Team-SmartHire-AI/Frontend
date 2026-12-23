@@ -32,6 +32,19 @@ export interface RecruiterRegisterResponseData {
   user: AuthUser;
 }
 
+export interface VerifyOtpPayload {
+  email: string;
+  otp: string;
+}
+
+export interface VerifyOtpResponseData {
+  user: AuthUser;
+}
+
+export interface ResendOtpPayload {
+  email: string;
+}
+
 export interface AuthState {
   user: AuthUser | null;
   isAuthenticated: boolean;
