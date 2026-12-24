@@ -1,11 +1,19 @@
 import { useCallback, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, type FieldPath } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '../../../router/routes';
 import { useAppDispatch, useAppSelector } from '../../../store/hooks';
 import { clearAuthError } from '../store/authSlice';
 import { registerThunk } from '../store/authThunk';
-import type { RegisterFormValues } from '../types/auth.types';
+import type { AuthThunkError, RegisterFormValues } from '../types/auth.types';
+
+const REGISTER_FIELDS: ReadonlySet<string> = new Set([
+  'fullName',
+  'email',
+  'password',
+  'confirmPassword',
+  'acceptTerms',
+]);
 
 export const useRegister = () => {
   const dispatch = useAppDispatch();
@@ -31,20 +39,33 @@ export const useRegister = () => {
 
   const onSubmit = useCallback(
     async (values: RegisterFormValues) => {
+      const normalizedEmail = values.email.trim().toLowerCase();
       try {
         await dispatch(
           registerThunk({
             fullName: values.fullName.trim(),
-            email: values.email.trim().toLowerCase(),
+            email: normalizedEmail,
             password: values.password,
             role: 'candidate',
           }),
         ).unwrap();
 
         form.reset();
-        navigate(ROUTES.LOGIN, { state: { registered: true } });
-      } catch {
-        // Rejection state is stored on authSlice.error
+        navigate(ROUTES.VERIFY_OTP, {
+          state: { email: normalizedEmail },
+        });
+      } catch (rejected) {
+        const authError = rejected as AuthThunkError | undefined;
+        if (authError?.fieldErrors) {
+          for (const [field, message] of Object.entries(authError.fieldErrors)) {
+            if (REGISTER_FIELDS.has(field)) {
+              form.setError(field as FieldPath<RegisterFormValues>, {
+                type: 'server',
+                message,
+              });
+            }
+          }
+        }
       }
     },
     [dispatch, form, navigate],

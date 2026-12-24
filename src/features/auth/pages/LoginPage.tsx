@@ -1,10 +1,14 @@
+import { useState } from 'react';
 import { Controller } from 'react-hook-form';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Alert, Button, Input } from '../../../components/ui';
 import { ROUTES } from '../../../router/routes';
+import {
+  EMAIL_PATTERN,
+  PASSWORD_PATTERN,
+  PASSWORD_POLICY_MESSAGE,
+} from '../constants/authValidation';
 import { useLogin } from '../hooks/useLogin';
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const GoogleIcon = () => (
   <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
@@ -42,7 +46,21 @@ const GitHubIcon = () => (
 );
 
 export const LoginPage = () => {
-  const { control, handleLoginSubmit, loading, error, clearError } = useLogin();
+  const location = useLocation();
+  const locationState = location.state as {
+    verified?: boolean;
+    registered?: boolean;
+    passwordReset?: boolean;
+  } | null;
+  const [showStatusAlert, setShowStatusAlert] = useState(
+    Boolean(
+      locationState?.verified ||
+      locationState?.registered ||
+      locationState?.passwordReset,
+    ),
+  );
+  const { control, handleLoginSubmit, loading, error, isAuthenticated, user, clearError } =
+    useLogin();
 
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-[#ffffff]">
@@ -79,6 +97,40 @@ export const LoginPage = () => {
                 Sign in with your account to continue.
               </p>
             </div>
+
+            {showStatusAlert && !isAuthenticated && (
+              <div className="mt-6">
+                <Alert
+                  type="success"
+                  title={
+                    locationState?.passwordReset
+                      ? 'Password updated'
+                      : locationState?.verified
+                        ? 'Email verified'
+                        : 'Account created'
+                  }
+                  description={
+                    locationState?.passwordReset
+                ? 'Your password has been reset. Sign in with your new password.'
+                : locationState?.verified
+                ? 'Your email has been verified. Sign in to continue.'
+                : 'Your account has been created. Sign in to continue.'
+                  }
+                dismissible
+                onClose={() => setShowStatusAlert(false)}
+                />
+              </div>
+            )}
+
+            {isAuthenticated && user && (
+              <div className="mt-6">
+                <Alert
+                  type="success"
+                  title="Signed in"
+                  description={`Welcome back, ${user.name} (${user.email}).`}
+                />
+              </div>
+            )}
 
             {error && (
               <div className="mt-6">
@@ -129,11 +181,12 @@ export const LoginPage = () => {
                   control={control}
                   rules={{
                     required: 'Password is required',
-                    minLength: {
-                      value: 6,
-                      message: 'Password must be at least 6 characters',
+                    pattern: {
+                      value: PASSWORD_PATTERN,
+                      message: PASSWORD_POLICY_MESSAGE,
                     },
-                  }}
+                  }
+                  }
                   render={({ field, fieldState }) => (
                     <Input
                       label="Password"
@@ -150,12 +203,12 @@ export const LoginPage = () => {
                   )}
                 />
                 <div className="mt-2 flex justify-end">
-                  <button
-                    type="button"
-                    className="text-xs font-medium text-[#6c5ce7] hover:text-[#5b4bc9] hover:underline cursor-pointer"
+                  <Link
+                    to={ROUTES.FORGOT_PASSWORD}
+                    className="text-xs font-medium text-[#6c5ce7] hover:text-[#5b4bc9] hover:underline"
                   >
                     Forgot password?
-                  </button>
+                  </Link>
                 </div>
               </div>
 
@@ -214,12 +267,12 @@ export const LoginPage = () => {
               </Link>
             </p>
           </div>
-        </div>
+        </div >
 
         <footer className="mt-10 text-center lg:text-left lg:pl-[calc(50%-220px)] text-[11px] text-[#a0a8b8]">
           © 2026 smartHire. All rights reserved.
         </footer>
-      </main>
-    </div>
+      </main >
+    </div >
   );
 };

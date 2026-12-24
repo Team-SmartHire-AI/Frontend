@@ -116,7 +116,7 @@ describe('CandidateRegister', () => {
     await user.click(screen.getByRole('button', { name: 'Create account' }));
 
     expect(
-      await screen.findByText('An unexpected error occurred. Please try again.'),
+      await screen.findByText('Email already in use'),
     ).toBeInTheDocument();
   });
 });
