@@ -1,25 +1,196 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import { isAxiosError } from 'axios';
-import type { ApiErrorResponse } from '../../../types/api.types';
+import { isNormalizedApiError } from '../../../services/api/interceptors/response.interceptor';
+import type {
+  ApiErrorResponse,
+  ApiValidationDetail,
+} from '../../../types/api.types';
 import { authService } from '../services/auth.service';
-import type { LoginFormValues, LoginResponseData } from '../types/auth.types';
+import type {
+  AuthThunkError,
+  ForgotPasswordPayload,
+  LoginFormValues,
+  LoginResponseData,
+  RegisterPayload,
+  RegisterResponseData,
+  ResendOtpPayload,
+  ResetPasswordPayload,
+  VerifyOtpPayload,
+  VerifyOtpResponseData,
+} from '../types/auth.types';
+
+function mapValidationDetails(
+  details?: ApiValidationDetail[],
+): Record<string, string> | undefined {
+  if (!Array.isArray(details) || details.length === 0) {
+    return undefined;
+  }
+
+  const mapped: Record<string, string> = {};
+  for (const detail of details) {
+    if (detail.path && !mapped[detail.path] && detail.message) {
+      mapped[detail.path] = detail.message;
+    }
+  }
+
+  return Object.keys(mapped).length > 0 ? mapped : undefined;
+}
+
+export function extractThunkError(
+  error: unknown,
+  fallbackMessage: string,
+): AuthThunkError {
+  if (isNormalizedApiError(error)) {
+    const details = error.data?.error?.details;
+    const fieldErrors = mapValidationDetails(details);
+    const detailSummary =
+      Array.isArray(details) && details.length > 0
+        ? details
+            .map((d) => d.message)
+            .filter(Boolean)
+            .join('. ')
+        : '';
+
+    const message =
+      detailSummary && error.message === 'Validation failed'
+        ? detailSummary
+        : error.message || fallbackMessage;
+
+    return {
+      message,
+      ...(fieldErrors ? { fieldErrors } : {}),
+    };
+  }
+
+  if (isAxiosError<ApiErrorResponse>(error)) {
+    const details = error.response?.data?.error?.details;
+    const fieldErrors = mapValidationDetails(details);
+    const message =
+      error.response?.data?.message ?? error.message ?? fallbackMessage;
+    return {
+      message,
+      ...(fieldErrors ? { fieldErrors } : {}),
+    };
+  }
+
+  if (error instanceof Error && error.message.trim().length > 0) {
+    return { message: error.message };
+  }
+
+  return { message: fallbackMessage };
+}
+
+export function extractThunkErrorMessage(
+  error: unknown,
+  fallbackMessage: string,
+): string {
+  return extractThunkError(error, fallbackMessage).message;
+}
 
 export const loginThunk = createAsyncThunk<
   LoginResponseData,
   LoginFormValues,
-  { rejectValue: string }
+  { rejectValue: AuthThunkError }
 >('auth/login', async (credentials, { rejectWithValue }) => {
   try {
     const response = await authService.login(credentials);
     return response.data;
   } catch (error) {
-    if (isAxiosError<ApiErrorResponse>(error)) {
-      const message =
-        error.response?.data?.message ??
-        error.message ??
-        'Failed to sign in. Please try again.';
-      return rejectWithValue(message);
-    }
-    return rejectWithValue('An unexpected error occurred. Please try again.');
+    return rejectWithValue(
+      extractThunkError(error, 'Failed to sign in. Please try again.'),
+    );
+  }
+});
+
+export const registerThunk = createAsyncThunk<
+  RegisterResponseData,
+  RegisterPayload,
+  { rejectValue: AuthThunkError }
+>('auth/register', async (payload, { rejectWithValue }) => {
+  try {
+    const response = await authService.register(payload);
+    return response.data;
+  } catch (error) {
+    return rejectWithValue(
+      extractThunkError(
+        error,
+        'We could not create your account. Please try again.',
+      ),
+    );
+  }
+});
+
+export const verifyOtpThunk = createAsyncThunk<
+  VerifyOtpResponseData,
+  VerifyOtpPayload,
+  { rejectValue: AuthThunkError }
+>('auth/verifyOtp', async (payload, { rejectWithValue }) => {
+  try {
+    const response = await authService.verifyOtp(payload);
+    return response.data;
+  } catch (error) {
+    return rejectWithValue(
+      extractThunkError(
+        error,
+        'Invalid or expired verification code. Please try again.',
+      ),
+    );
+  }
+});
+
+export const resendOtpThunk = createAsyncThunk<
+  string,
+  ResendOtpPayload,
+  { rejectValue: AuthThunkError }
+>('auth/resendOtp', async (payload, { rejectWithValue }) => {
+  try {
+    const response = await authService.resendOtp(payload);
+    return response.message;
+  } catch (error) {
+    return rejectWithValue(
+      extractThunkError(
+        error,
+        'Unable to resend verification code. Please try again.',
+      ),
+    );
+  }
+});
+
+export const forgotPasswordThunk = createAsyncThunk<
+  { email: string; message: string },
+  ForgotPasswordPayload,
+  { rejectValue: AuthThunkError }
+>('auth/forgotPassword', async (payload, { rejectWithValue }) => {
+  try {
+    const response = await authService.forgotPassword(payload);
+    return {
+      email: payload.email,
+      message: response.message,
+    };
+  } catch (error) {
+    return rejectWithValue(
+      extractThunkError(
+        error,
+        'Unable to verify your email. Please try again.',
+      ),
+    );
+  }
+});
+
+export const resetPasswordThunk = createAsyncThunk<
+  string,
+  ResetPasswordPayload,
+  { rejectValue: AuthThunkError }
+>('auth/resetPassword', async (payload, { rejectWithValue }) => {
+  try {
+    const response = await authService.resetPassword(payload);
+    return response.message;
+  } catch (error) {
+    return rejectWithValue(
+      extractThunkError(
+        error,
+        'Unable to reset your password. Please try again.',
+      ),
+    );
   }
 });

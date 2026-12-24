@@ -1,10 +1,46 @@
-export { LoginPage } from './pages';
+export { useForgotPassword } from './hooks/useForgotPassword';
 export { useLogin } from './hooks/useLogin';
-export { clearAuthError, default as authReducer, logout } from './store/authSlice';
-export { loginThunk } from './store/authThunk';
+export { useOtpVerification } from './hooks/useOtpVerification';
+export { useRegister } from './hooks/useRegister';
+export { useResetPassword } from './hooks/useResetPassword';
+export {
+  CandidateRegister,
+  ForgotPasswordPage,
+  LoginPage,
+  ResetPasswordPage,
+  VerifyOtpPage,
+} from './pages';
+export {
+  clearAuthError,
+  clearForgotPasswordMessage,
+  clearOtpResentMessage,
+  clearPendingVerificationEmail,
+  default as authReducer,
+  logout,
+} from './store/authSlice';
+export {
+  forgotPasswordThunk,
+  loginThunk,
+  registerThunk,
+  resendOtpThunk,
+  resetPasswordThunk,
+  verifyOtpThunk,
+} from './store/authThunk';
 export type {
   AuthState,
+  AuthThunkError,
   AuthUser,
+  ForgotPasswordPayload,
+  IdentityHealthData,
   LoginFormValues,
   LoginResponseData,
+  OtpPurpose,
+  RegisterFormValues,
+  RegisterPayload,
+  RegisterResponseData,
+  RegisterRole,
+  ResendOtpPayload,
+  ResetPasswordPayload,
+  VerifyOtpPayload,
+  VerifyOtpResponseData,
 } from './types/auth.types';

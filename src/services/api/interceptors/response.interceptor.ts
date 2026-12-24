@@ -21,6 +21,10 @@ import type {
 const AUTH_ENDPOINTS_SKIP_REFRESH: readonly string[] = [
   API_ENDPOINTS.AUTH.LOGIN,
   API_ENDPOINTS.AUTH.REGISTER,
+  API_ENDPOINTS.AUTH.VERIFY_OTP,
+  API_ENDPOINTS.AUTH.RESEND_OTP,
+  API_ENDPOINTS.AUTH.FORGOT_PASSWORD,
+  API_ENDPOINTS.AUTH.RESET_PASSWORD,
   API_ENDPOINTS.AUTH.REFRESH,
   API_ENDPOINTS.AUTH.LOGOUT,
 ];
@@ -38,6 +42,20 @@ const isTimeoutError = (error: AxiosError<ApiErrorResponse>): boolean => {
     error.code === AXIOS_ERROR_CODES.TIMEOUT_ABORTED ||
     error.code === AXIOS_ERROR_CODES.TIMEOUT_EXCEEDED ||
     error.message.toLowerCase().includes('timeout')
+  );
+};
+
+export const isNormalizedApiError = (
+  error: unknown,
+): error is NormalizedApiError => {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'kind' in error &&
+    'message' in error &&
+    'isCancelled' in error &&
+    typeof (error as NormalizedApiError).message === 'string' &&
+    Object.values(API_ERROR_KINDS).includes((error as NormalizedApiError).kind)
   );
 };
 
