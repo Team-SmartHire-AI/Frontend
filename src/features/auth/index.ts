@@ -6,12 +6,9 @@ export { useResetPassword } from './hooks/useResetPassword';
 export {
   CandidateRegister,
   ForgotPasswordPage,
-  ForgotPasswordRoutePage,
   LoginPage,
   ResetPasswordPage,
-  ResetPasswordRoutePage,
   VerifyOtpPage,
-  VerifyOtpRoutePage,
 } from './pages';
 export {
   clearAuthError,

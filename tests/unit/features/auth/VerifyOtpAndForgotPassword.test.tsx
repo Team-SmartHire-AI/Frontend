@@ -4,20 +4,46 @@ import { Provider } from 'react-redux';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  ForgotPasswordRoutePage,
+  ForgotPasswordPage,
   LoginPage,
-  ResetPasswordRoutePage,
-  VerifyOtpRoutePage,
+  ResetPasswordPage,
+  VerifyOtpPage,
 } from '../../../../src/features/auth';
 import { authService } from '../../../../src/features/auth/services/auth.service';
 import { ROUTES } from '../../../../src/router/routes';
 import { rootReducer } from '../../../../src/store/rootReducer';
-import { render, renderWithProviders, screen, userEvent, waitFor } from '../../../test-utils';
+import {
+  render,
+  renderWithProviders,
+  screen,
+  userEvent,
+  waitFor,
+} from '../../../test-utils';
 
 describe('Verify OTP & Forgot Password Flows', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  it('redirects direct /verify-otp visits without email back to /register', () => {
+    const store = configureStore({ reducer: rootReducer });
+    const memoryRouter = createMemoryRouter(
+      [
+        { path: ROUTES.VERIFY_OTP, element: <VerifyOtpPage /> },
+        { path: ROUTES.REGISTER, element: <div>Register Page</div> },
+      ],
+      { initialEntries: [ROUTES.VERIFY_OTP] },
+    );
+
+    render(
+      <Provider store={store}>
+        <RouterProvider router={memoryRouter} />
+      </Provider>,
+    );
+
+    expect(screen.getByText('Register Page')).toBeInTheDocument();
+    expect(memoryRouter.state.location.pathname).toBe(ROUTES.REGISTER);
   });
 
   it('verifies 6-digit OTP via authService and navigates to /login with verified alert', async () => {
@@ -38,7 +64,7 @@ describe('Verify OTP & Forgot Password Flows', () => {
     const store = configureStore({ reducer: rootReducer });
     const memoryRouter = createMemoryRouter(
       [
-        { path: ROUTES.VERIFY_OTP, element: <VerifyOtpRoutePage /> },
+        { path: ROUTES.VERIFY_OTP, element: <VerifyOtpPage /> },
         { path: ROUTES.LOGIN, element: <LoginPage /> },
       ],
       {
@@ -86,7 +112,7 @@ describe('Verify OTP & Forgot Password Flows', () => {
 
     const store = configureStore({ reducer: rootReducer });
     const memoryRouter = createMemoryRouter(
-      [{ path: ROUTES.VERIFY_OTP, element: <VerifyOtpRoutePage /> }],
+      [{ path: ROUTES.VERIFY_OTP, element: <VerifyOtpPage /> }],
       {
         initialEntries: [
           { pathname: ROUTES.VERIFY_OTP, state: { email: 'jane@example.com' } },
@@ -142,7 +168,7 @@ describe('Verify OTP & Forgot Password Flows', () => {
         data: null,
       });
 
-    renderWithProviders(<ForgotPasswordRoutePage />, {
+    renderWithProviders(<ForgotPasswordPage />, {
       route: ROUTES.FORGOT_PASSWORD,
     });
 
@@ -173,7 +199,7 @@ describe('Verify OTP & Forgot Password Flows', () => {
     const store = configureStore({ reducer: rootReducer });
     const memoryRouter = createMemoryRouter(
       [
-        { path: ROUTES.RESET_PASSWORD, element: <ResetPasswordRoutePage /> },
+        { path: ROUTES.RESET_PASSWORD, element: <ResetPasswordPage /> },
         { path: ROUTES.LOGIN, element: <LoginPage /> },
       ],
       {
@@ -208,7 +234,7 @@ describe('Verify OTP & Forgot Password Flows', () => {
 
   it('shows error when reset-password route is missing a token', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<ResetPasswordRoutePage />, {
+    renderWithProviders(<ResetPasswordPage />, {
       route: ROUTES.RESET_PASSWORD,
     });
 

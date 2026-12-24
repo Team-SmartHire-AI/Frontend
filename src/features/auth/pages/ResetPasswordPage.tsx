@@ -7,6 +7,7 @@ import {
     PASSWORD_PATTERN,
     PASSWORD_POLICY_MESSAGE,
 } from '../constants/authValidation';
+import { useResetPassword } from '../hooks/useResetPassword';
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -40,19 +41,10 @@ const validate = (values: ResetPasswordFormState): ResetPasswordErrors => {
     return errors;
 };
 
-interface ResetPasswordPageProps {
-    loading?: boolean;
-    error?: string | null;
-    onSubmit: (password: string) => void;
-    onClearError?: () => void;
-}
+export const ResetPasswordPage = () => {
+    const { loading, error, handleResetPassword, clearError } =
+        useResetPassword();
 
-export const ResetPasswordPage = ({
-    loading = false,
-    error,
-    onSubmit,
-    onClearError,
-}: ResetPasswordPageProps) => {
     const [values, setValues] = useState<ResetPasswordFormState>({
         password: '',
         confirmPassword: '',
@@ -66,7 +58,7 @@ export const ResetPasswordPage = ({
     const handleChange = (field: keyof ResetPasswordFormState, value: string) => {
         const next = { ...values, [field]: value };
         setValues(next);
-        onClearError?.();
+        clearError();
 
         if (touched[field]) {
             setErrors(validate(next));
@@ -86,7 +78,7 @@ export const ResetPasswordPage = ({
         setErrors(validationErrors);
 
         if (Object.keys(validationErrors).length > 0 || loading) return;
-        onSubmit(values.password);
+        void handleResetPassword(values.password);
     };
 
     return (
@@ -169,7 +161,7 @@ export const ResetPasswordPage = ({
                                     title="Couldn't reset password"
                                     description={error}
                                     dismissible
-                                    onClose={onClearError}
+                                    onClose={clearError}
                                 />
                             </div>
                         )}

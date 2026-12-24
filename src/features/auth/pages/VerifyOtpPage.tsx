@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ClipboardEvent, FormEvent, KeyboardEvent } from 'react';
+import { Navigate } from 'react-router-dom';
 import { Alert, Button } from '../../../components/ui';
+import { ROUTES } from '../../../router/routes';
+import { useOtpVerification } from '../hooks/useOtpVerification';
 
 const OTP_LENGTH = 6;
 const RESEND_SECONDS = 30;
@@ -13,29 +16,19 @@ const maskEmail = (email: string) => {
     return `${visible}${hidden}@${domain}`;
 };
 
-interface VerifyOtpPageProps {
-    email: string;
-    loading?: boolean;
-    error?: string | null;
-    successMessage?: string | null;
-    onVerify: (code: string) => void;
-    onResend: () => void;
-    onChangeEmail: () => void;
-    onClearError?: () => void;
-    onClearSuccess?: () => void;
-}
+export const VerifyOtpPage = () => {
+    const {
+        email,
+        loading,
+        error,
+        successMessage,
+        handleVerify,
+        handleResend: triggerResend,
+        handleChangeEmail,
+        clearError,
+        clearSuccess,
+    } = useOtpVerification();
 
-export const VerifyOtpPage = ({
-    email,
-    loading = false,
-    error,
-    successMessage,
-    onVerify,
-    onResend,
-    onChangeEmail,
-    onClearError,
-    onClearSuccess,
-}: VerifyOtpPageProps) => {
     const [digits, setDigits] = useState<string[]>(
         Array(OTP_LENGTH).fill(''),
     );
@@ -52,6 +45,10 @@ export const VerifyOtpPage = ({
         return () => window.clearTimeout(timer);
     }, [secondsLeft]);
 
+    if (!email) {
+        return <Navigate to={ROUTES.REGISTER} replace />;
+    }
+
     const focusInput = (index: number) => inputRefs.current[index]?.focus();
 
     const handleChange = (index: number, raw: string) => {
@@ -61,7 +58,7 @@ export const VerifyOtpPage = ({
         const next = [...digits];
         next[index] = value;
         setDigits(next);
-        onClearError?.();
+        clearError();
 
         if (value && index < OTP_LENGTH - 1) focusInput(index + 1);
     };
@@ -88,14 +85,14 @@ export const VerifyOtpPage = ({
 
         const next = Array.from({ length: OTP_LENGTH }, (_, i) => pasted[i] ?? '');
         setDigits(next);
-        onClearError?.();
+        clearError();
         focusInput(Math.min(pasted.length, OTP_LENGTH - 1));
     };
 
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (!isComplete || loading) return;
-        onVerify(code);
+        void handleVerify(code);
     };
 
     const handleResend = () => {
@@ -103,7 +100,7 @@ export const VerifyOtpPage = ({
         setDigits(Array(OTP_LENGTH).fill(''));
         setSecondsLeft(RESEND_SECONDS);
         focusInput(0);
-        onResend();
+        triggerResend();
     };
 
     const timerLabel = `00:${String(secondsLeft).padStart(2, '0')}`;
@@ -187,7 +184,7 @@ export const VerifyOtpPage = ({
                                     title="Verification failed"
                                     description={error}
                                     dismissible
-                                    onClose={onClearError}
+                                    onClose={clearError}
                                 />
                             </div>
                         )}
@@ -199,7 +196,7 @@ export const VerifyOtpPage = ({
                                     title="Verification code sent"
                                     description={successMessage}
                                     dismissible
-                                    onClose={onClearSuccess}
+                                    onClose={clearSuccess}
                                 />
                             </div>
                         )}
@@ -278,7 +275,7 @@ export const VerifyOtpPage = ({
                                 Wrong email address?{' '}
                                 <button
                                     type="button"
-                                    onClick={onChangeEmail}
+                                    onClick={handleChangeEmail}
                                     className="font-medium text-[#6c5ce7] hover:text-[#5b4bc9] hover:underline"
                                 >
                                     Change email

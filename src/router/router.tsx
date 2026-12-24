@@ -1,10 +1,10 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import {
   CandidateRegister,
-  ForgotPasswordRoutePage,
+  ForgotPasswordPage,
   LoginPage,
-  ResetPasswordRoutePage,
-  VerifyOtpRoutePage,
+  ResetPasswordPage,
+  VerifyOtpPage,
 } from '../features/auth';
 import { ROUTES } from './routes';
 
@@ -23,15 +23,15 @@ export const router = createBrowserRouter([
   },
   {
     path: ROUTES.VERIFY_OTP,
-    element: <VerifyOtpRoutePage />,
+    element: <VerifyOtpPage />,
   },
   {
     path: ROUTES.FORGOT_PASSWORD,
-    element: <ForgotPasswordRoutePage />,
+    element: <ForgotPasswordPage />,
   },
   {
     path: ROUTES.RESET_PASSWORD,
-    element: <ResetPasswordRoutePage />,
+    element: <ResetPasswordPage />,
   },
 
   // Add feature, auth, or protected layout routes here

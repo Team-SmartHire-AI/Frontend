@@ -3,26 +3,20 @@ import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, Button, Input } from '../../../components/ui';
 import { ROUTES } from '../../../router/routes';
+import { useForgotPassword } from '../hooks/useForgotPassword';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-interface ForgotPasswordPageProps {
-    loading?: boolean;
-    error?: string | null;
-    successMessage?: string | null;
-    onSubmit: (email: string) => void;
-    onClearError?: () => void;
-    onClearSuccess?: () => void;
-}
+export const ForgotPasswordPage = () => {
+    const {
+        loading,
+        error,
+        successMessage,
+        handleForgotPassword,
+        clearError,
+        clearSuccess,
+    } = useForgotPassword();
 
-export const ForgotPasswordPage = ({
-    loading = false,
-    error,
-    successMessage,
-    onSubmit,
-    onClearError,
-    onClearSuccess,
-}: ForgotPasswordPageProps) => {
     const [email, setEmail] = useState('');
     const [emailError, setEmailError] = useState<string | undefined>();
 
@@ -37,7 +31,7 @@ export const ForgotPasswordPage = ({
         const validationError = validate(email);
         setEmailError(validationError);
         if (validationError || loading) return;
-        onSubmit(email.trim());
+        handleForgotPassword(email.trim());
     };
 
     return (
@@ -117,7 +111,7 @@ export const ForgotPasswordPage = ({
                                     title="Couldn't send reset link"
                                     description={error}
                                     dismissible
-                                    onClose={onClearError}
+                                    onClose={clearError}
                                 />
                             </div>
                         )}
@@ -129,7 +123,7 @@ export const ForgotPasswordPage = ({
                                     title="Check your email"
                                     description={successMessage}
                                     dismissible
-                                    onClose={onClearSuccess}
+                                    onClose={clearSuccess}
                                 />
                             </div>
                         )}
@@ -143,7 +137,7 @@ export const ForgotPasswordPage = ({
                                 onChange={(e) => {
                                     setEmail(e.target.value);
                                     if (emailError) setEmailError(undefined);
-                                    onClearError?.();
+                                    clearError();
                                 }}
                                 onBlur={() => setEmailError(validate(email))}
                                 name="email"
