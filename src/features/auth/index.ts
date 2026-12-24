@@ -34,6 +34,7 @@ export type {
   IdentityHealthData,
   LoginFormValues,
   LoginResponseData,
+  OtpPurpose,
   RegisterFormValues,
   RegisterPayload,
   RegisterResponseData,

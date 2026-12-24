@@ -12,6 +12,7 @@ import {
 const initialState: AuthState = {
   user: null,
   pendingVerificationEmail: null,
+  pendingVerificationPurpose: null,
   otpResentMessage: null,
   forgotPasswordMessage: null,
   isAuthenticated: false,
@@ -34,10 +35,12 @@ const authSlice = createSlice({
     },
     clearPendingVerificationEmail(state) {
       state.pendingVerificationEmail = null;
+      state.pendingVerificationPurpose = null;
     },
     logout(state) {
       state.user = null;
       state.pendingVerificationEmail = null;
+      state.pendingVerificationPurpose = null;
       state.otpResentMessage = null;
       state.forgotPasswordMessage = null;
       state.isAuthenticated = false;
@@ -53,6 +56,8 @@ const authSlice = createSlice({
       .addCase(loginThunk.fulfilled, (state, action) => {
         state.loading = false;
         state.user = action.payload.user;
+        state.pendingVerificationEmail = null;
+        state.pendingVerificationPurpose = null;
         state.isAuthenticated = true;
         state.error = null;
       })
@@ -69,6 +74,7 @@ const authSlice = createSlice({
       .addCase(registerThunk.fulfilled, (state, action) => {
         state.loading = false;
         state.pendingVerificationEmail = action.payload.user.email;
+        state.pendingVerificationPurpose = 'EMAIL_VERIFICATION';
         state.error = null;
       })
       .addCase(registerThunk.rejected, (state, action) => {
@@ -85,6 +91,7 @@ const authSlice = createSlice({
         state.loading = false;
         state.user = action.payload.user;
         state.pendingVerificationEmail = null;
+        state.pendingVerificationPurpose = null;
         state.otpResentMessage = null;
         state.error = null;
       })
@@ -117,14 +124,16 @@ const authSlice = createSlice({
       })
       .addCase(forgotPasswordThunk.fulfilled, (state, action) => {
         state.loading = false;
-        state.forgotPasswordMessage = action.payload;
+        state.pendingVerificationEmail = action.payload.email;
+        state.pendingVerificationPurpose = 'PASSWORD_RESET';
+        state.forgotPasswordMessage = action.payload.message;
         state.error = null;
       })
       .addCase(forgotPasswordThunk.rejected, (state, action) => {
         state.loading = false;
         state.error =
           action.payload?.message ??
-          'Unable to send password reset link. Please try again.';
+          'Unable to send password reset code. Please try again.';
       })
       .addCase(resetPasswordThunk.pending, (state) => {
         state.loading = true;
@@ -132,6 +141,8 @@ const authSlice = createSlice({
       })
       .addCase(resetPasswordThunk.fulfilled, (state) => {
         state.loading = false;
+        state.pendingVerificationEmail = null;
+        state.pendingVerificationPurpose = null;
         state.error = null;
       })
       .addCase(resetPasswordThunk.rejected, (state, action) => {

@@ -8,6 +8,12 @@ import {
   clearPendingVerificationEmail,
 } from '../store/authSlice';
 import { resendOtpThunk, verifyOtpThunk } from '../store/authThunk';
+import type { OtpPurpose } from '../types/auth.types';
+
+interface OtpLocationState {
+  email?: string;
+  purpose?: OtpPurpose;
+}
 
 export const useOtpVerification = () => {
   const dispatch = useAppDispatch();
@@ -18,12 +24,14 @@ export const useOtpVerification = () => {
     loading,
     error,
     pendingVerificationEmail,
+    pendingVerificationPurpose,
     otpResentMessage,
   } = useAppSelector((state) => state.auth);
 
-  const locationEmail =
-    (location.state as { email?: string } | null)?.email ?? null;
-  const email = locationEmail ?? pendingVerificationEmail ?? '';
+  const locationState = location.state as OtpLocationState | null;
+  const email = locationState?.email ?? pendingVerificationEmail ?? '';
+  const purpose: OtpPurpose =
+    locationState?.purpose ?? pendingVerificationPurpose ?? 'EMAIL_VERIFICATION';
 
   useEffect(() => {
     return () => {
@@ -36,12 +44,21 @@ export const useOtpVerification = () => {
     async (code: string) => {
       if (!email) return;
       try {
-        await dispatch(
+        const result = await dispatch(
           verifyOtpThunk({
             email: email.trim().toLowerCase(),
             otp: code,
+            purpose,
           }),
         ).unwrap();
+
+        if (purpose === 'PASSWORD_RESET' && result.resetToken) {
+          navigate(
+            `${ROUTES.RESET_PASSWORD}?token=${encodeURIComponent(result.resetToken)}`,
+            { replace: true },
+          );
+          return;
+        }
 
         navigate(ROUTES.LOGIN, {
           replace: true,
@@ -51,7 +68,7 @@ export const useOtpVerification = () => {
         // Error state is managed by authSlice
       }
     },
-    [dispatch, email, navigate],
+    [dispatch, email, navigate, purpose],
   );
 
   const handleResend = useCallback(() => {
@@ -59,16 +76,19 @@ export const useOtpVerification = () => {
     void dispatch(
       resendOtpThunk({
         email: email.trim().toLowerCase(),
+        purpose,
       }),
     );
-  }, [dispatch, email]);
+  }, [dispatch, email, purpose]);
 
   const handleChangeEmail = useCallback(() => {
     dispatch(clearPendingVerificationEmail());
     dispatch(clearAuthError());
     dispatch(clearOtpResentMessage());
-    navigate(ROUTES.REGISTER);
-  }, [dispatch, navigate]);
+    navigate(
+      purpose === 'PASSWORD_RESET' ? ROUTES.FORGOT_PASSWORD : ROUTES.REGISTER,
+    );
+  }, [dispatch, navigate, purpose]);
 
   const clearError = useCallback(() => {
     dispatch(clearAuthError());
@@ -80,6 +100,7 @@ export const useOtpVerification = () => {
 
   return {
     email,
+    purpose,
     loading,
     error,
     successMessage: otpResentMessage,

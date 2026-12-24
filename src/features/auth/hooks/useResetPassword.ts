@@ -24,7 +24,7 @@ export const useResetPassword = () => {
     async (newPassword: string) => {
       if (!token) {
         setTokenError(
-          'Invalid or missing password reset token. Please request a new reset link.',
+          'Invalid or missing password reset token. Please request a new reset code.',
         );
         return;
       }

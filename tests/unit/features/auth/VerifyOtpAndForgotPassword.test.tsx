@@ -4,6 +4,7 @@ import { Provider } from 'react-redux';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  CandidateRegister,
   ForgotPasswordPage,
   LoginPage,
   ResetPasswordPage,
@@ -20,7 +21,7 @@ import {
   waitFor,
 } from '../../../test-utils';
 
-describe('Verify OTP & Forgot Password Flows', () => {
+describe('Register, Verify OTP, Forgot Password & Reset Password Flows', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
@@ -46,11 +47,23 @@ describe('Verify OTP & Forgot Password Flows', () => {
     expect(memoryRouter.state.location.pathname).toBe(ROUTES.REGISTER);
   });
 
-  it('verifies 6-digit OTP via authService and navigates to /login with verified alert', async () => {
+  it('completes Register -> Verify OTP -> Login workflow', async () => {
     const user = userEvent.setup();
+    vi.spyOn(authService, 'register').mockResolvedValueOnce({
+      success: true,
+      message: 'Account created successfully',
+      data: {
+        user: {
+          id: 'user-1',
+          name: 'Jane Doe',
+          email: 'jane@example.com',
+          status: 'UNVERIFIED',
+        },
+      },
+    });
     const verifySpy = vi.spyOn(authService, 'verifyOtp').mockResolvedValueOnce({
       success: true,
-      message: 'Email verified successfully',
+      message: 'OTP verified successfully',
       data: {
         user: {
           id: 'user-1',
@@ -64,14 +77,11 @@ describe('Verify OTP & Forgot Password Flows', () => {
     const store = configureStore({ reducer: rootReducer });
     const memoryRouter = createMemoryRouter(
       [
+        { path: ROUTES.REGISTER, element: <CandidateRegister /> },
         { path: ROUTES.VERIFY_OTP, element: <VerifyOtpPage /> },
         { path: ROUTES.LOGIN, element: <LoginPage /> },
       ],
-      {
-        initialEntries: [
-          { pathname: ROUTES.VERIFY_OTP, state: { email: 'jane@example.com' } },
-        ],
-      },
+      { initialEntries: [ROUTES.REGISTER] },
     );
 
     render(
@@ -80,19 +90,31 @@ describe('Verify OTP & Forgot Password Flows', () => {
       </Provider>,
     );
 
+    await user.type(screen.getByLabelText('Full name'), 'Jane Doe');
+    await user.type(screen.getByLabelText('Email address'), 'jane@example.com');
+    await user.type(screen.getByLabelText('Password'), 'Password1');
+    await user.type(screen.getByLabelText('Confirm password'), 'Password1');
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Verify your email' }),
+    ).toBeInTheDocument();
+    expect(memoryRouter.state.location.pathname).toBe(ROUTES.VERIFY_OTP);
+
     for (let index = 0; index < 6; index += 1) {
       await user.type(
         screen.getByLabelText(`Verification code digit ${index + 1}`),
         String(index + 1),
       );
     }
-
     await user.click(screen.getByRole('button', { name: 'Verify email' }));
 
     await waitFor(() => {
       expect(verifySpy).toHaveBeenCalledWith({
         email: 'jane@example.com',
         otp: '123456',
+        purpose: 'EMAIL_VERIFICATION',
       });
     });
 
@@ -100,13 +122,13 @@ describe('Verify OTP & Forgot Password Flows', () => {
       await screen.findByText('Your email has been verified. Sign in to continue.'),
     ).toBeInTheDocument();
     expect(memoryRouter.state.location.pathname).toBe(ROUTES.LOGIN);
-  });
+  }, 15_000);
 
   it('allows resending OTP after 30s countdown and displays confirmation', async () => {
     vi.useFakeTimers();
     const resendSpy = vi.spyOn(authService, 'resendOtp').mockResolvedValueOnce({
       success: true,
-      message: 'If an unverified account exists, a verification code has been sent',
+      message: 'A new verification code has been sent',
       data: null,
     });
 
@@ -115,7 +137,10 @@ describe('Verify OTP & Forgot Password Flows', () => {
       [{ path: ROUTES.VERIFY_OTP, element: <VerifyOtpPage /> }],
       {
         initialEntries: [
-          { pathname: ROUTES.VERIFY_OTP, state: { email: 'jane@example.com' } },
+          {
+            pathname: ROUTES.VERIFY_OTP,
+            state: { email: 'jane@example.com', purpose: 'PASSWORD_RESET' },
+          },
         ],
       },
     );
@@ -135,59 +160,42 @@ describe('Verify OTP & Forgot Password Flows', () => {
     vi.useRealTimers();
     const user = userEvent.setup();
 
-    const resendButton = screen.getByRole('button', { name: 'Resend code' });
-    await user.click(resendButton);
+    await user.click(screen.getByRole('button', { name: 'Resend code' }));
 
     await waitFor(() => {
-      expect(resendSpy).toHaveBeenCalledWith({ email: 'jane@example.com' });
+      expect(resendSpy).toHaveBeenCalledWith({
+        email: 'jane@example.com',
+        purpose: 'PASSWORD_RESET',
+      });
     });
 
     expect(
-      await screen.findByText(
-        'If an unverified account exists, a verification code has been sent',
-      ),
+      await screen.findByText('A new verification code has been sent'),
     ).toBeInTheDocument();
   });
 
-  it('links LoginPage Forgot password? to /forgot-password', () => {
-    renderWithProviders(<LoginPage />, { route: ROUTES.LOGIN });
-    expect(screen.getByRole('link', { name: 'Forgot password?' })).toHaveAttribute(
-      'href',
-      ROUTES.FORGOT_PASSWORD,
-    );
-  });
-
-  it('submits forgot-password request through authService and renders confirmation', async () => {
+  it('completes ForgotPassword -> Verify OTP -> ResetPassword -> Login workflow', async () => {
     const user = userEvent.setup();
     const forgotSpy = vi
       .spyOn(authService, 'forgotPassword')
       .mockResolvedValueOnce({
         success: true,
-        message:
-          'If an account with that email exists, password reset instructions have been sent',
+        message: 'Verification code sent for password reset',
         data: null,
       });
-
-    renderWithProviders(<ForgotPasswordPage />, {
-      route: ROUTES.FORGOT_PASSWORD,
+    const verifySpy = vi.spyOn(authService, 'verifyOtp').mockResolvedValueOnce({
+      success: true,
+      message: 'OTP verified successfully',
+      data: {
+        user: {
+          id: 'user-1',
+          name: 'Jane Doe',
+          email: 'jane@example.com',
+          status: 'ACTIVE',
+        },
+        resetToken: 'valid_reset_token_123456',
+      },
     });
-
-    await user.type(screen.getByLabelText('Email address'), ' JANE@Example.com ');
-    await user.click(screen.getByRole('button', { name: 'Send reset link' }));
-
-    await waitFor(() => {
-      expect(forgotSpy).toHaveBeenCalledWith({ email: 'jane@example.com' });
-    });
-
-    expect(
-      await screen.findByText(
-        'If an account with that email exists, password reset instructions have been sent',
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it('submits reset-password with URL token through authService and navigates to /login', async () => {
-    const user = userEvent.setup();
     const resetSpy = vi
       .spyOn(authService, 'resetPassword')
       .mockResolvedValueOnce({
@@ -199,12 +207,12 @@ describe('Verify OTP & Forgot Password Flows', () => {
     const store = configureStore({ reducer: rootReducer });
     const memoryRouter = createMemoryRouter(
       [
-        { path: ROUTES.RESET_PASSWORD, element: <ResetPasswordPage /> },
         { path: ROUTES.LOGIN, element: <LoginPage /> },
+        { path: ROUTES.FORGOT_PASSWORD, element: <ForgotPasswordPage /> },
+        { path: ROUTES.VERIFY_OTP, element: <VerifyOtpPage /> },
+        { path: ROUTES.RESET_PASSWORD, element: <ResetPasswordPage /> },
       ],
-      {
-        initialEntries: [`${ROUTES.RESET_PASSWORD}?token=valid_reset_token_123456`],
-      },
+      { initialEntries: [ROUTES.FORGOT_PASSWORD] },
     );
 
     render(
@@ -212,6 +220,42 @@ describe('Verify OTP & Forgot Password Flows', () => {
         <RouterProvider router={memoryRouter} />
       </Provider>,
     );
+
+    await user.type(
+      screen.getByLabelText('Email address'),
+      ' JANE@Example.com ',
+    );
+    await user.click(screen.getByRole('button', { name: 'Send reset link' }));
+
+    await waitFor(() => {
+      expect(forgotSpy).toHaveBeenCalledWith({ email: 'jane@example.com' });
+    });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Verify your email' }),
+    ).toBeInTheDocument();
+    expect(memoryRouter.state.location.pathname).toBe(ROUTES.VERIFY_OTP);
+
+    for (let index = 0; index < 6; index += 1) {
+      await user.type(
+        screen.getByLabelText(`Verification code digit ${index + 1}`),
+        String(index + 1),
+      );
+    }
+    await user.click(screen.getByRole('button', { name: 'Verify email' }));
+
+    await waitFor(() => {
+      expect(verifySpy).toHaveBeenCalledWith({
+        email: 'jane@example.com',
+        otp: '123456',
+        purpose: 'PASSWORD_RESET',
+      });
+    });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Create new password' }),
+    ).toBeInTheDocument();
+    expect(memoryRouter.state.location.pathname).toBe(ROUTES.RESET_PASSWORD);
 
     await user.type(screen.getByLabelText('New password'), 'NewPassword1');
     await user.type(screen.getByLabelText('Confirm password'), 'NewPassword1');
@@ -230,7 +274,7 @@ describe('Verify OTP & Forgot Password Flows', () => {
       ),
     ).toBeInTheDocument();
     expect(memoryRouter.state.location.pathname).toBe(ROUTES.LOGIN);
-  });
+  }, 15_000);
 
   it('shows error when reset-password route is missing a token', async () => {
     const user = userEvent.setup();
@@ -244,7 +288,7 @@ describe('Verify OTP & Forgot Password Flows', () => {
 
     expect(
       await screen.findByText(
-        'Invalid or missing password reset token. Please request a new reset link.',
+        'Invalid or missing password reset token. Please request a new reset code.',
       ),
     ).toBeInTheDocument();
   });

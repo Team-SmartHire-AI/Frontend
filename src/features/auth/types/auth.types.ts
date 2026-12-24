@@ -1,3 +1,5 @@
+export type OtpPurpose = 'EMAIL_VERIFICATION' | 'PASSWORD_RESET';
+
 export interface LoginFormValues {
   email: string;
   password: string;
@@ -39,14 +41,17 @@ export interface RegisterResponseData {
 export interface VerifyOtpPayload {
   email: string;
   otp: string;
+  purpose?: OtpPurpose;
 }
 
 export interface VerifyOtpResponseData {
   user: AuthUser;
+  resetToken?: string;
 }
 
 export interface ResendOtpPayload {
   email: string;
+  purpose?: OtpPurpose;
 }
 
 export interface ForgotPasswordPayload {
@@ -73,6 +78,7 @@ export interface AuthThunkError {
 export interface AuthState {
   user: AuthUser | null;
   pendingVerificationEmail: string | null;
+  pendingVerificationPurpose: OtpPurpose | null;
   otpResentMessage: string | null;
   forgotPasswordMessage: string | null;
   isAuthenticated: boolean;

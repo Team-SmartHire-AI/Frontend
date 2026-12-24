@@ -128,36 +128,7 @@ export const VerifyOtpPage = () => {
                         </p>
                     </div>
 
-                    <div className="mt-12 max-w-md rounded-2xl bg-[#1b2c52] p-4">
-                        <div className="grid grid-cols-5 gap-3">
-                            <div className="col-span-3 rounded-xl bg-[#121f3d] p-4">
-                                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#8b9bbd]">
-                                    Your next role
-                                </p>
-                                <p className="mt-2 text-xl font-bold leading-tight">
-                                    Product
-                                    <br />
-                                    Designer
-                                </p>
-                                <span className="mt-3 inline-block rounded-full bg-[#2dd4bf]/20 px-2.5 py-1 text-[10px] font-semibold text-[#5eead4]">
-                                    98% MATCH
-                                </span>
-                            </div>
 
-                            <div className="col-span-2 flex flex-col gap-3">
-                                <div className="rounded-xl bg-[#ffffff] p-3 text-[#121f3d]">
-                                    <p className="text-lg font-bold leading-none">12.4k</p>
-                                    <p className="mt-1 text-[10px] text-[#6e7787]">Active roles</p>
-                                </div>
-                                <div className="flex-1 rounded-xl bg-[#ddd6fe] p-3 text-[#121f3d]">
-                                    <p className="text-[10px] font-medium">Career momentum</p>
-                                    <div className="mt-3 h-1.5 w-full rounded-full bg-[#c4b5fd]">
-                                        <div className="h-1.5 w-3/5 rounded-full bg-[#6c5ce7]" />
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
                 </div>
 
                 <p className="text-xs text-[#8b9bbd]">Trusted by ambitious candidates</p>

@@ -157,18 +157,21 @@ export const resendOtpThunk = createAsyncThunk<
 });
 
 export const forgotPasswordThunk = createAsyncThunk<
-  string,
+  { email: string; message: string },
   ForgotPasswordPayload,
   { rejectValue: AuthThunkError }
 >('auth/forgotPassword', async (payload, { rejectWithValue }) => {
   try {
     const response = await authService.forgotPassword(payload);
-    return response.message;
+    return {
+      email: payload.email,
+      message: response.message,
+    };
   } catch (error) {
     return rejectWithValue(
       extractThunkError(
         error,
-        'Unable to send password reset link. Please try again.',
+        'Unable to verify your email. Please try again.',
       ),
     );
   }

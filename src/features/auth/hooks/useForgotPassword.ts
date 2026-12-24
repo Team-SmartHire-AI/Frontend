@@ -1,4 +1,6 @@
 import { useCallback, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ROUTES } from '../../../router/routes';
 import { useAppDispatch, useAppSelector } from '../../../store/hooks';
 import {
   clearAuthError,
@@ -8,6 +10,7 @@ import { forgotPasswordThunk } from '../store/authThunk';
 
 export const useForgotPassword = () => {
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const { loading, error, forgotPasswordMessage } = useAppSelector(
     (state) => state.auth,
   );
@@ -20,14 +23,23 @@ export const useForgotPassword = () => {
   }, [dispatch]);
 
   const handleForgotPassword = useCallback(
-    (email: string) => {
-      void dispatch(
-        forgotPasswordThunk({
-          email: email.trim().toLowerCase(),
-        }),
-      );
+    async (email: string) => {
+      const normalizedEmail = email.trim().toLowerCase();
+      try {
+        await dispatch(
+          forgotPasswordThunk({
+            email: normalizedEmail,
+          }),
+        ).unwrap();
+
+        navigate(ROUTES.VERIFY_OTP, {
+          state: { email: normalizedEmail, purpose: 'PASSWORD_RESET' },
+        });
+      } catch {
+        // Error state is handled by authSlice
+      }
     },
-    [dispatch],
+    [dispatch, navigate],
   );
 
   const clearError = useCallback(() => {

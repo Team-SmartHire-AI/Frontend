@@ -52,7 +52,8 @@ export const useRegister = () => {
 
         form.reset();
         navigate(ROUTES.VERIFY_OTP, {
-          state: { email: normalizedEmail },
+          replace: true,
+          state: { email: normalizedEmail, purpose: 'EMAIL_VERIFICATION' },
         });
       } catch (rejected) {
         const authError = rejected as AuthThunkError | undefined;
