@@ -106,6 +106,7 @@ describe('CandidateRegister', () => {
             id: 'user-1',
             name: 'Jane Doe',
             email: 'jane@example.com',
+            role: 'CANDIDATE',
             status: 'UNVERIFIED',
           },
         },
