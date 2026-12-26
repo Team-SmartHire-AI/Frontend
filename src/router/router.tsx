@@ -1,15 +1,46 @@
-import { createBrowserRouter, Navigate } from 'react-router-dom';
-import { CandidateRegister, LoginPage } from '../features/auth';
+import { createBrowserRouter } from 'react-router-dom';
+import {
+  LoginPage,
+  CandidateRegister,
+  OtpVerificationPage,
+  RecruiterRegisterPage,
+} from '../features/auth';
+import { HomePage } from '../pages/HomePage';
+import { GuestOnlyRoute, ProtectedRoute, VerifyEmailRoute } from './AuthGuards';
 import { ROUTES } from './routes';
 
 export const router = createBrowserRouter([
   {
     path: ROUTES.HOME,
-    element: <Navigate to={ROUTES.LOGIN} replace />,
+    element: (
+      <ProtectedRoute>
+        <HomePage />
+      </ProtectedRoute>
+    ),
   },
   {
     path: ROUTES.LOGIN,
-    element: <LoginPage />,
+    element: (
+      <GuestOnlyRoute>
+        <LoginPage />
+      </GuestOnlyRoute>
+    ),
+  },
+  {
+    path: ROUTES.RECRUITER_REGISTER,
+    element: (
+      <GuestOnlyRoute>
+        <RecruiterRegisterPage />
+      </GuestOnlyRoute>
+    ),
+  },
+  {
+    path: ROUTES.VERIFY_EMAIL,
+    element: (
+      <VerifyEmailRoute>
+        <OtpVerificationPage />
+      </VerifyEmailRoute>
+    ),
   },
   {
     path: ROUTES.REGISTER,

@@ -21,5 +21,6 @@ export interface NormalizedApiError {
 
 export interface ResponseInterceptorOptions {
   onAuthFailure?: () => void;
+  onTokenRefreshed?: (accessToken: string) => void;
 }
 

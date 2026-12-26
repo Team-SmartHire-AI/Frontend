@@ -20,16 +20,47 @@ export interface RegisterPayload {
   role: RegisterRole;
 }
 
+export interface RecruiterRegisterFormValues {
+  companyName: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+}
+
+export interface RecruiterRegisterPayload {
+  companyName: string;
+  email: string;
+  password: string;
+}
+
 export interface AuthUser {
   id: string;
   name: string;
   email: string;
+  role: string;
   status: string;
 }
 
 export interface LoginResponseData {
   user: AuthUser;
-  accessToken?: string;
+  accessToken: string;
+}
+
+export interface RecruiterRegisterResponseData {
+  user: AuthUser;
+}
+
+export interface VerifyOtpPayload {
+  email: string;
+  otp: string;
+}
+
+export interface VerifyOtpResponseData {
+  user: AuthUser;
+}
+
+export interface ResendOtpPayload {
+  email: string;
 }
 
 export interface RegisterResponseData {
@@ -38,6 +69,7 @@ export interface RegisterResponseData {
 
 export interface AuthState {
   user: AuthUser | null;
+  accessToken: string | null;
   isAuthenticated: boolean;
   loading: boolean;
   error: string | null;

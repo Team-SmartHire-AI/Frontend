@@ -3,7 +3,7 @@ import axios, {
   type AxiosInstance,
   type AxiosResponse,
 } from 'axios';
-import type { ApiErrorResponse } from '../../../types/api.types';
+import type { ApiErrorResponse, ApiResponse } from '../../../types/api.types';
 import {
   API_ERROR_KINDS,
   API_ERROR_MESSAGES,
@@ -21,6 +21,9 @@ import type {
 const AUTH_ENDPOINTS_SKIP_REFRESH: readonly string[] = [
   API_ENDPOINTS.AUTH.LOGIN,
   API_ENDPOINTS.AUTH.REGISTER,
+  API_ENDPOINTS.AUTH.RECRUITER_REGISTER,
+  API_ENDPOINTS.AUTH.VERIFY_OTP,
+  API_ENDPOINTS.AUTH.RESEND_OTP,
   API_ENDPOINTS.AUTH.REFRESH,
   API_ENDPOINTS.AUTH.LOGOUT,
 ];
@@ -134,7 +137,9 @@ export const createResponseErrorInterceptor = (
 
     try {
       // Use plain axios.post (not axiosInstance) so a 401 from /auth/refresh cannot re-enter this interceptor
-      await axios.post(
+      const refreshResponse = await axios.post<
+        ApiResponse<{ accessToken: string }>
+      >(
         API_ENDPOINTS.AUTH.REFRESH,
         undefined,
         {
@@ -147,6 +152,14 @@ export const createResponseErrorInterceptor = (
           },
         },
       );
+
+      const newAccessToken = refreshResponse.data?.data?.accessToken;
+      if (!newAccessToken) {
+        throw new Error('Missing access token in refresh response');
+      }
+
+      options.onTokenRefreshed?.(newAccessToken);
+      originalRequest.headers.set('Authorization', `Bearer ${newAccessToken}`);
 
       return axiosInstance(originalRequest);
     } catch (refreshError) {
