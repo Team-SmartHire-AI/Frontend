@@ -3,9 +3,7 @@ import { HTTP_HEADERS } from '../constants/axios.constants';
 
 let accessTokenProvider: (() => string | null) | null = null;
 
-export function registerAccessTokenProvider(
-  provider: () => string | null,
-): void {
+export function registerAccessTokenProvider(provider: () => string | null,): void {
   accessTokenProvider = provider;
 }
 

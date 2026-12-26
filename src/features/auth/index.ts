@@ -4,7 +4,12 @@ export { LoginPage, CandidateRegister, OtpVerificationPage, RecruiterRegisterPag
 export { useLogin } from './hooks/useLogin';
 export { maskEmail, useOtpVerification } from './hooks/useOtpVerification';
 export { useRecruiterRegister } from './hooks/useRecruiterRegister';
-export { clearAuthError, default as authReducer, logout } from './store/authSlice';
+export {
+  clearAuthError,
+  default as authReducer,
+  logout,
+  setAccessToken,
+} from './store/authSlice';
 export {
   loginThunk,
   registerThunk,

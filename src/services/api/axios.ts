@@ -7,9 +7,16 @@ import {
 import { setupResponseInterceptor } from './interceptors/response.interceptor';
 
 let authFailureHandler: (() => void) | null = null;
+let tokenRefreshedHandler: ((accessToken: string) => void) | null = null;
 
 export function registerAuthFailureHandler(handler: () => void): void {
     authFailureHandler = handler;
+}
+
+export function registerTokenRefreshedHandler(
+    handler: (accessToken: string) => void,
+): void {
+    tokenRefreshedHandler = handler;
 }
 
 const axiosInstance = axios.create({
@@ -29,6 +36,9 @@ axiosInstance.interceptors.request.use(requestInterceptor, requestErrorIntercept
 setupResponseInterceptor(axiosInstance, {
     onAuthFailure: () => {
         authFailureHandler?.();
+    },
+    onTokenRefreshed: (accessToken: string) => {
+        tokenRefreshedHandler?.(accessToken);
     },
 });
 

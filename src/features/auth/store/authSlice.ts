@@ -1,4 +1,4 @@
-import { createSlice } from '@reduxjs/toolkit';
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { AuthState } from '../types/auth.types';
 import {
   loginThunk,
@@ -23,6 +23,10 @@ const authSlice = createSlice({
   reducers: {
     clearAuthError(state) {
       state.error = null;
+    },
+    setAccessToken(state, action: PayloadAction<string>) {
+      state.accessToken = action.payload;
+      state.isAuthenticated = true;
     },
     logout(state) {
       state.user = null;
@@ -127,5 +131,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { clearAuthError, logout } = authSlice.actions;
+export const { clearAuthError, logout, setAccessToken } = authSlice.actions;
 export default authSlice.reducer;

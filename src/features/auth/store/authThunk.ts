@@ -1,5 +1,6 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import { isAxiosError } from 'axios';
+import type { NormalizedApiError } from '../../../services/api/types/axios.types';
 import type { ApiErrorResponse } from '../../../types/api.types';
 import { authService } from '../services/auth.service';
 import type {
@@ -14,19 +15,52 @@ import type {
   VerifyOtpResponseData,
 } from '../types/auth.types';
 
+function isNormalizedApiError(error: unknown): error is NormalizedApiError {
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
+  const candidate = error as Partial<NormalizedApiError>;
+  return (
+    typeof candidate.kind === 'string' &&
+    typeof candidate.message === 'string' &&
+    typeof candidate.isCancelled === 'boolean'
+  );
+}
+
+function extractValidationDetailMessage(
+  apiError?: ApiErrorResponse,
+): string | null {
+  const details = apiError?.error?.details;
+  if (
+    Array.isArray(details) &&
+    details.length > 0 &&
+    typeof details[0]?.message === 'string'
+  ) {
+    return details[0].message;
+  }
+  return null;
+}
+
 function extractErrorMessage(error: unknown, fallbackMessage: string): string {
+  if (isNormalizedApiError(error)) {
+    return (
+      extractValidationDetailMessage(error.data) ??
+      error.data?.message ??
+      error.message ??
+      fallbackMessage
+    );
+  }
+
   if (isAxiosError<ApiErrorResponse>(error)) {
     const apiError = error.response?.data;
-    const details = apiError?.error?.details;
-    if (
-      Array.isArray(details) &&
-      details.length > 0 &&
-      typeof details[0]?.message === 'string'
-    ) {
-      return details[0].message;
-    }
-    return apiError?.message ?? error.message ?? fallbackMessage;
+    return (
+      extractValidationDetailMessage(apiError) ??
+      apiError?.message ??
+      error.message ??
+      fallbackMessage
+    );
   }
+
   return 'An unexpected error occurred. Please try again.';
 }
 
