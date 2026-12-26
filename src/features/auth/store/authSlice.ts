@@ -2,6 +2,7 @@ import { createSlice } from '@reduxjs/toolkit';
 import type { AuthState } from '../types/auth.types';
 import {
   loginThunk,
+  registerThunk,
   logoutThunk,
   registerRecruiterThunk,
   resendOtpThunk,
@@ -108,6 +109,20 @@ const authSlice = createSlice({
         state.isAuthenticated = false;
         state.loading = false;
         state.error = null;
+      })
+      .addCase(registerThunk.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(registerThunk.fulfilled, (state) => {
+        state.loading = false;
+        state.error = null;
+      })
+      .addCase(registerThunk.rejected, (state, action) => {
+        state.loading = false;
+        state.error =
+          action.payload ??
+          'We could not create your account. Please try again.';
       });
   },
 });

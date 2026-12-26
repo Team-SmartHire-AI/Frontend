@@ -1,6 +1,7 @@
 import { createBrowserRouter } from 'react-router-dom';
 import {
   LoginPage,
+  CandidateRegister,
   OtpVerificationPage,
   RecruiterRegisterPage,
 } from '../features/auth';
@@ -40,6 +41,10 @@ export const router = createBrowserRouter([
         <OtpVerificationPage />
       </VerifyEmailRoute>
     ),
+  },
+  {
+    path: ROUTES.REGISTER,
+    element: <CandidateRegister />,
   },
 
   // Add feature, auth, or protected layout routes here

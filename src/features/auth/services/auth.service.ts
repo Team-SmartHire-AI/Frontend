@@ -9,6 +9,8 @@ import type {
   ResendOtpPayload,
   VerifyOtpPayload,
   VerifyOtpResponseData,
+  RegisterPayload,
+  RegisterResponseData,
 } from '../types/auth.types';
 
 export const authService = {
@@ -28,6 +30,16 @@ export const authService = {
     const response = await axiosInstance.post<
       ApiResponse<RecruiterRegisterResponseData>
     >(API_ENDPOINTS.AUTH.RECRUITER_REGISTER, payload);
+    return response.data;
+  },
+
+  async register(
+    payload: RegisterPayload,
+  ): Promise<ApiResponse<RegisterResponseData>> {
+    const response = await axiosInstance.post<ApiResponse<RegisterResponseData>>(
+      API_ENDPOINTS.AUTH.REGISTER,
+      payload,
+    );
     return response.data;
   },
 

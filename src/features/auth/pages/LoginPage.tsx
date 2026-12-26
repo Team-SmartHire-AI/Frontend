@@ -185,7 +185,7 @@ export const LoginPage = () => {
             <p className="mt-8 text-xs text-[#6e7787]">
               New to SmartHire?{' '}
               <Link
-                to={ROUTES.RECRUITER_REGISTER}
+                to={ROUTES.REGISTER}
                 className="font-medium text-[#6c5ce7] hover:text-[#5b4bc9] hover:underline"
               >
                 Create an account

@@ -5,6 +5,8 @@ import { authService } from '../services/auth.service';
 import type {
   LoginFormValues,
   LoginResponseData,
+  RegisterPayload,
+  RegisterResponseData,
   RecruiterRegisterPayload,
   RecruiterRegisterResponseData,
   ResendOtpPayload,
@@ -28,6 +30,7 @@ function extractErrorMessage(error: unknown, fallbackMessage: string): string {
   return 'An unexpected error occurred. Please try again.';
 }
 
+
 export const loginThunk = createAsyncThunk<
   LoginResponseData,
   LoginFormValues,
@@ -42,6 +45,23 @@ export const loginThunk = createAsyncThunk<
     );
   }
 });
+
+export const registerThunk = createAsyncThunk<
+  RegisterResponseData,
+  RegisterPayload,
+  { rejectValue: string }
+>('auth/register', async (payload, { rejectWithValue }) => {
+  try {
+    const response = await authService.register(payload);
+    return response.data;
+  } catch (error) {
+    return rejectWithValue(
+      extractErrorMessage(error, 'We could not create your account. Please try again.',),
+    );
+  }
+})
+
+
 
 export const registerRecruiterThunk = createAsyncThunk<
   RecruiterRegisterResponseData,
