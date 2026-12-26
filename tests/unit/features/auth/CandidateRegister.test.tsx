@@ -65,6 +65,35 @@ describe('CandidateRegister', () => {
     ).toBeInTheDocument();
   });
 
+  it('rejects whitespace-only and too-short trimmed full name values', async () => {
+    const user = userEvent.setup();
+    const registerSpy = vi.spyOn(authService, 'register');
+    renderWithProviders(<CandidateRegister />, { route: ROUTES.REGISTER });
+
+    const fullNameInput = screen.getByLabelText('Full name');
+    await user.type(fullNameInput, '   ');
+    await user.type(screen.getByLabelText('Email address'), 'jane@example.com');
+    await user.type(screen.getByLabelText('Password'), 'Password1');
+    await user.type(screen.getByLabelText('Confirm password'), 'Password1');
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+    expect(
+      await screen.findByText('Full name is required'),
+    ).toBeInTheDocument();
+    expect(fullNameInput).toHaveValue('');
+    expect(registerSpy).not.toHaveBeenCalled();
+
+    await user.type(fullNameInput, ' A ');
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+    expect(
+      await screen.findByText('Name must be at least 2 characters'),
+    ).toBeInTheDocument();
+    expect(fullNameInput).toHaveValue('A');
+    expect(registerSpy).not.toHaveBeenCalled();
+  });
+
   it('submits candidate registration through authService with normalized payload', async () => {
     const user = userEvent.setup();
     const registerSpy = vi

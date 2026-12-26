@@ -7,6 +7,18 @@ import { useRegister } from '../hooks/useRegister';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
 
+const handleTrimmedBlur = (
+    value: string,
+    onChange: (nextValue: string) => void,
+    onBlur: () => void,
+) => {
+    const trimmed = value.trim();
+    if (trimmed !== value) {
+        onChange(trimmed);
+    }
+    onBlur();
+};
+
 export const CandidateRegister = () => {
     const {
         control,
@@ -79,10 +91,15 @@ export const CandidateRegister = () => {
                                 name="fullName"
                                 control={control}
                                 rules={{
-                                    required: 'Full name is required',
-                                    minLength: {
-                                        value: 2,
-                                        message: 'Name must be at least 2 characters',
+                                    validate: (value) => {
+                                        const trimmed = value.trim();
+                                        if (!trimmed) {
+                                            return 'Full name is required';
+                                        }
+                                        if (trimmed.length < 2) {
+                                            return 'Name must be at least 2 characters';
+                                        }
+                                        return true;
                                     },
                                 }}
                                 render={({ field, fieldState }) => (
@@ -92,7 +109,13 @@ export const CandidateRegister = () => {
                                         placeholder="Enter your full name"
                                         value={field.value}
                                         onChange={field.onChange}
-                                        onBlur={field.onBlur}
+                                        onBlur={() =>
+                                            handleTrimmedBlur(
+                                                field.value,
+                                                field.onChange,
+                                                field.onBlur,
+                                            )
+                                        }
                                         name={field.name}
                                         errorMessage={fieldState.error?.message}
                                         autoComplete="name"
@@ -105,10 +128,15 @@ export const CandidateRegister = () => {
                                 name="email"
                                 control={control}
                                 rules={{
-                                    required: 'Email is required',
-                                    pattern: {
-                                        value: EMAIL_PATTERN,
-                                        message: 'Please enter a valid email address',
+                                    validate: (value) => {
+                                        const trimmed = value.trim();
+                                        if (!trimmed) {
+                                            return 'Email is required';
+                                        }
+                                        if (!EMAIL_PATTERN.test(trimmed)) {
+                                            return 'Please enter a valid email address';
+                                        }
+                                        return true;
                                     },
                                 }}
                                 render={({ field, fieldState }) => (
@@ -118,7 +146,13 @@ export const CandidateRegister = () => {
                                         placeholder="you@example.com"
                                         value={field.value}
                                         onChange={field.onChange}
-                                        onBlur={field.onBlur}
+                                        onBlur={() =>
+                                            handleTrimmedBlur(
+                                                field.value,
+                                                field.onChange,
+                                                field.onBlur,
+                                            )
+                                        }
                                         name={field.name}
                                         errorMessage={fieldState.error?.message}
                                         autoComplete="email"
