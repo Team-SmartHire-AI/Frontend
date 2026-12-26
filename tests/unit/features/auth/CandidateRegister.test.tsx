@@ -41,6 +41,10 @@ describe('CandidateRegister', () => {
       'href',
       ROUTES.LOGIN,
     );
+    expect(screen.getByRole('link', { name: 'Register here' })).toHaveAttribute(
+      'href',
+      ROUTES.RECRUITER_REGISTER,
+    );
   });
 
   it('shows validation errors for mismatched passwords and unaccepted terms', async () => {
