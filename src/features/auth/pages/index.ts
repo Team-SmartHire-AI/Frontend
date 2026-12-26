@@ -1,2 +1,2 @@
-export { CandidateRegister } from './candidateRegister';
+export { CandidateRegister } from './CandidateRegister';
 export { LoginPage } from './LoginPage';
