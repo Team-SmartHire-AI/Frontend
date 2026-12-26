@@ -8,8 +8,8 @@ interface GuardProps {
 }
 
 export const ProtectedRoute = ({ children }: GuardProps) => {
-  const { isAuthenticated, user } = useAppSelector((state) => state.auth);
-  const hasSession = isAuthenticated || user?.status === 'ACTIVE';
+  const { isAuthenticated, accessToken } = useAppSelector((state) => state.auth);
+  const hasSession = isAuthenticated && Boolean(accessToken);
 
   if (!hasSession) {
     return <Navigate to={ROUTES.LOGIN} replace />;
@@ -19,8 +19,8 @@ export const ProtectedRoute = ({ children }: GuardProps) => {
 };
 
 export const GuestOnlyRoute = ({ children }: GuardProps) => {
-  const { isAuthenticated, user } = useAppSelector((state) => state.auth);
-  const hasSession = isAuthenticated || user?.status === 'ACTIVE';
+  const { isAuthenticated, accessToken, user } = useAppSelector((state) => state.auth,);
+  const hasSession = isAuthenticated && Boolean(accessToken);
 
   if (hasSession) {
     return <Navigate to={ROUTES.HOME} replace />;
@@ -40,8 +40,8 @@ export const GuestOnlyRoute = ({ children }: GuardProps) => {
 };
 
 export const VerifyEmailRoute = ({ children }: GuardProps) => {
-  const { isAuthenticated, user } = useAppSelector((state) => state.auth);
-  const hasSession = isAuthenticated || user?.status === 'ACTIVE';
+  const { isAuthenticated, accessToken } = useAppSelector((state) => state.auth);
+  const hasSession = isAuthenticated && Boolean(accessToken);
 
   if (hasSession) {
     return <Navigate to={ROUTES.HOME} replace />;

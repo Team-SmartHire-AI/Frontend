@@ -142,7 +142,7 @@ export const useOtpVerification = () => {
       setValidationError(null);
       try {
         await dispatch(verifyOtpThunk({ email, otp })).unwrap();
-        navigate(ROUTES.HOME, { replace: true });
+        navigate(ROUTES.LOGIN, { replace: true });
       } catch {
         // Error state is handled by authSlice
       }

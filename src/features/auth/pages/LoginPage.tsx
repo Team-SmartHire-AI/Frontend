@@ -5,7 +5,7 @@ import { ROUTES } from '../../../router/routes';
 import { AuthBrandingPanel } from '../common';
 import {
   EMAIL_PATTERN,
-  PASSWORD_VALIDATION_RULES,
+  LOGIN_PASSWORD_VALIDATION_RULES,
 } from '../constants/authValidation';
 import { useLogin } from '../hooks/useLogin';
 
@@ -111,7 +111,7 @@ export const LoginPage = () => {
                 <Controller
                   name="password"
                   control={control}
-                  rules={PASSWORD_VALIDATION_RULES}
+                  rules={LOGIN_PASSWORD_VALIDATION_RULES}
                   render={({ field, fieldState }) => (
                     <Input
                       label="Password"

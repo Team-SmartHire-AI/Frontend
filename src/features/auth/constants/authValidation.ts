@@ -46,3 +46,11 @@ export const PASSWORD_VALIDATION_RULES = {
       'Password must contain at least one special character',
   },
 };
+
+export const LOGIN_PASSWORD_VALIDATION_RULES = {
+  required: 'Password is required',
+  validate: {
+    notOnlyWhitespace: (value: string) =>
+      value.trim().length > 0 || 'Password is required',
+  },
+};
