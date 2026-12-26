@@ -1,6 +1,6 @@
 import { createSlice } from '@reduxjs/toolkit';
 import type { AuthState } from '../types/auth.types';
-import { loginThunk, registerThunk } from './authThunk';
+import { loginThunk } from './authThunk';
 
 const initialState: AuthState = {
   user: null,
@@ -38,20 +38,6 @@ const authSlice = createSlice({
         state.loading = false;
         state.error =
           action.payload ?? 'Failed to sign in. Please try again.';
-      })
-      .addCase(registerThunk.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-      })
-      .addCase(registerThunk.fulfilled, (state) => {
-        state.loading = false;
-        state.error = null;
-      })
-      .addCase(registerThunk.rejected, (state, action) => {
-        state.loading = false;
-        state.error =
-          action.payload ??
-          'We could not create your account. Please try again.';
       });
   },
 });

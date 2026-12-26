@@ -1,7 +1,5 @@
 import { Controller } from 'react-hook-form';
-import { Link } from 'react-router-dom';
 import { Alert, Button, Input } from '../../../components/ui';
-import { ROUTES } from '../../../router/routes';
 import { useLogin } from '../hooks/useLogin';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -206,12 +204,12 @@ export const LoginPage = () => {
 
             <p className="mt-8 text-xs text-[#6e7787]">
               New to SmartHire?{' '}
-              <Link
-                to={ROUTES.REGISTER}
-                className="font-medium text-[#6c5ce7] hover:text-[#5b4bc9] hover:underline"
+              <button
+                type="button"
+                className="font-medium text-[#6c5ce7] hover:text-[#5b4bc9] hover:underline cursor-pointer"
               >
                 Create an account
-              </Link>
+              </button>
             </p>
           </div>
         </div>
