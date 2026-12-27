@@ -6,6 +6,8 @@ import type {
   IdentityHealthData,
   LoginFormValues,
   LoginResponseData,
+  RecruiterRegisterPayload,
+  RecruiterRegisterResponseData,
   RegisterPayload,
   RegisterResponseData,
   ResendOtpPayload,
@@ -22,6 +24,15 @@ export const authService = {
       API_ENDPOINTS.AUTH.LOGIN,
       credentials,
     );
+    return response.data;
+  },
+
+  async registerRecruiter(
+    payload: RecruiterRegisterPayload,
+  ): Promise<ApiResponse<RecruiterRegisterResponseData>> {
+    const response = await axiosInstance.post<
+      ApiResponse<RecruiterRegisterResponseData>
+    >(API_ENDPOINTS.AUTH.RECRUITER_REGISTER, payload);
     return response.data;
   },
 
@@ -72,10 +83,33 @@ export const authService = {
     return response.data;
   },
 
+  async logout(): Promise<void> {
+    await axiosInstance.post(API_ENDPOINTS.AUTH.LOGOUT);
+  },
+
+  async refresh(): Promise<ApiResponse<LoginResponseData>> {
+    const response = await axiosInstance.post<ApiResponse<LoginResponseData>>(
+      API_ENDPOINTS.AUTH.REFRESH,
+    );
+    return response.data;
+  },
+
   async checkIdentityHealth(): Promise<ApiResponse<IdentityHealthData>> {
     const response = await axiosInstance.get<ApiResponse<IdentityHealthData>>(
       API_ENDPOINTS.HEALTH.IDENTITY,
     );
     return response.data;
+  },
+
+  getOAuthUrl(provider: 'google' | 'github'): string {
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').replace(
+      /\/+$/,
+      '',
+    );
+    const path =
+      provider === 'google'
+        ? API_ENDPOINTS.AUTH.GOOGLE
+        : API_ENDPOINTS.AUTH.GITHUB;
+    return `${baseUrl}${path}`;
   },
 };

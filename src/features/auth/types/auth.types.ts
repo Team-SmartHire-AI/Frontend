@@ -22,16 +22,34 @@ export interface RegisterPayload {
   role: RegisterRole;
 }
 
+export interface RecruiterRegisterFormValues {
+  companyName: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+}
+
+export interface RecruiterRegisterPayload {
+  companyName: string;
+  email: string;
+  password: string;
+}
+
 export interface AuthUser {
   id: string;
   name: string;
   email: string;
+  role?: string;
   status: string;
 }
 
 export interface LoginResponseData {
   user: AuthUser;
-  accessToken?: string;
+  accessToken: string;
+}
+
+export interface RecruiterRegisterResponseData {
+  user: AuthUser;
 }
 
 export interface RegisterResponseData {
@@ -77,6 +95,7 @@ export interface AuthThunkError {
 
 export interface AuthState {
   user: AuthUser | null;
+  accessToken: string | null;
   pendingVerificationEmail: string | null;
   pendingVerificationPurpose: OtpPurpose | null;
   otpResentMessage: string | null;

@@ -11,6 +11,8 @@ import type {
   ForgotPasswordPayload,
   LoginFormValues,
   LoginResponseData,
+  RecruiterRegisterPayload,
+  RecruiterRegisterResponseData,
   RegisterPayload,
   RegisterResponseData,
   ResendOtpPayload,
@@ -120,6 +122,24 @@ export const registerThunk = createAsyncThunk<
   }
 });
 
+export const registerRecruiterThunk = createAsyncThunk<
+  RecruiterRegisterResponseData,
+  RecruiterRegisterPayload,
+  { rejectValue: AuthThunkError }
+>('auth/registerRecruiter', async (payload, { rejectWithValue }) => {
+  try {
+    const response = await authService.registerRecruiter(payload);
+    return response.data;
+  } catch (error) {
+    return rejectWithValue(
+      extractThunkError(
+        error,
+        'Failed to create company account. Please try again.',
+      ),
+    );
+  }
+});
+
 export const verifyOtpThunk = createAsyncThunk<
   VerifyOtpResponseData,
   VerifyOtpPayload,
@@ -191,6 +211,32 @@ export const resetPasswordThunk = createAsyncThunk<
         error,
         'Unable to reset your password. Please try again.',
       ),
+    );
+  }
+});
+
+export const logoutThunk = createAsyncThunk<void, void>(
+  'auth/logoutRequest',
+  async () => {
+    try {
+      await authService.logout();
+    } catch {
+      // Clear local auth session even if the server logout call fails
+    }
+  },
+);
+
+export const refreshSessionThunk = createAsyncThunk<
+  LoginResponseData,
+  void,
+  { rejectValue: AuthThunkError }
+>('auth/refreshSession', async (_, { rejectWithValue }) => {
+  try {
+    const response = await authService.refresh();
+    return response.data;
+  } catch (error) {
+    return rejectWithValue(
+      extractThunkError(error, 'Failed to restore session.'),
     );
   }
 });

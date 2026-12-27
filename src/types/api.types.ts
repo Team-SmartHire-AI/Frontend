@@ -11,13 +11,17 @@ export interface ApiValidationDetail {
   message: string;
 }
 
-// Standard API error response
+export type ValidationErrorDetail = ApiValidationDetail;
+
+export interface ApiErrorDetail {
+  code: string;
+  details?: ApiValidationDetail[];
+}
+
+// Standard API error response matching identity-service
 export interface ApiErrorResponse {
   success: false;
   message: string;
-  error?: {
-    code: string;
-    details?: ApiValidationDetail[];
-  };
+  error?: ApiErrorDetail;
   errors?: Record<string, string[]>;
 }

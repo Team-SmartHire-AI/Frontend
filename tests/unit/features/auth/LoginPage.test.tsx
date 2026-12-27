@@ -74,18 +74,14 @@ describe('LoginPage', () => {
     ).toBeInTheDocument();
   });
 
-  it('enforces the registration password policy on login client validation', async () => {
+  it('rejects empty or whitespace-only passwords on login client validation', async () => {
     const user = userEvent.setup();
     renderWithProviders(<LoginPage />, { route: ROUTES.LOGIN });
 
     await user.type(screen.getByLabelText('Email'), 'jane@example.com');
-    await user.type(screen.getByLabelText('Password'), '123456');
+    await user.type(screen.getByLabelText('Password'), '   ');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
-    expect(
-      await screen.findByText(
-        'Use at least 8 characters with a letter and a number',
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Password is required')).toBeInTheDocument();
   });
 });

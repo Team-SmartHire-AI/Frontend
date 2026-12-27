@@ -2,10 +2,23 @@ import { Controller } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { Alert, Button, Input } from '../../../components/ui';
 import { ROUTES } from '../../../router/routes';
+import { SocialAuthButtons } from '../common';
 import { useRegister } from '../hooks/useRegister';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
+
+const handleTrimmedBlur = (
+    value: string,
+    onChange: (nextValue: string) => void,
+    onBlur: () => void,
+) => {
+    const trimmed = value.trim();
+    if (trimmed !== value) {
+        onChange(trimmed);
+    }
+    onBlur();
+};
 
 export const CandidateRegister = () => {
     const {
@@ -79,10 +92,15 @@ export const CandidateRegister = () => {
                                 name="fullName"
                                 control={control}
                                 rules={{
-                                    required: 'Full name is required',
-                                    minLength: {
-                                        value: 2,
-                                        message: 'Name must be at least 2 characters',
+                                    validate: (value) => {
+                                        const trimmed = value.trim();
+                                        if (!trimmed) {
+                                            return 'Full name is required';
+                                        }
+                                        if (trimmed.length < 2) {
+                                            return 'Name must be at least 2 characters';
+                                        }
+                                        return true;
                                     },
                                 }}
                                 render={({ field, fieldState }) => (
@@ -92,7 +110,13 @@ export const CandidateRegister = () => {
                                         placeholder="Enter your full name"
                                         value={field.value}
                                         onChange={field.onChange}
-                                        onBlur={field.onBlur}
+                                        onBlur={() =>
+                                            handleTrimmedBlur(
+                                                field.value,
+                                                field.onChange,
+                                                field.onBlur,
+                                            )
+                                        }
                                         name={field.name}
                                         errorMessage={fieldState.error?.message}
                                         autoComplete="name"
@@ -105,10 +129,15 @@ export const CandidateRegister = () => {
                                 name="email"
                                 control={control}
                                 rules={{
-                                    required: 'Email is required',
-                                    pattern: {
-                                        value: EMAIL_PATTERN,
-                                        message: 'Please enter a valid email address',
+                                    validate: (value) => {
+                                        const trimmed = value.trim();
+                                        if (!trimmed) {
+                                            return 'Email is required';
+                                        }
+                                        if (!EMAIL_PATTERN.test(trimmed)) {
+                                            return 'Please enter a valid email address';
+                                        }
+                                        return true;
                                     },
                                 }}
                                 render={({ field, fieldState }) => (
@@ -118,7 +147,13 @@ export const CandidateRegister = () => {
                                         placeholder="you@example.com"
                                         value={field.value}
                                         onChange={field.onChange}
-                                        onBlur={field.onBlur}
+                                        onBlur={() =>
+                                            handleTrimmedBlur(
+                                                field.value,
+                                                field.onChange,
+                                                field.onBlur,
+                                            )
+                                        }
                                         name={field.name}
                                         errorMessage={fieldState.error?.message}
                                         autoComplete="email"
@@ -223,7 +258,7 @@ export const CandidateRegister = () => {
                                 )}
                             />
 
-                            <div className="border-t border-[#eef0f5] pt-4">
+                            <div className="border-t border-[#eef0f5] pt-4 space-y-4">
                                 <Button
                                     type="submit"
                                     variant="purple"
@@ -233,6 +268,8 @@ export const CandidateRegister = () => {
                                 >
                                     Create account
                                 </Button>
+
+                                <SocialAuthButtons disabled={loading} />
                             </div>
                         </form>
 
@@ -243,6 +280,16 @@ export const CandidateRegister = () => {
                                 className="font-medium text-[#6c5ce7] hover:text-[#5b4bc9] hover:underline"
                             >
                                 Sign in
+                            </Link>
+                        </p>
+
+                        <p className="mt-2 text-xs text-[#6e7787]">
+                            Register as an Organization?{' '}
+                            <Link
+                                to={ROUTES.RECRUITER_REGISTER}
+                                className="font-medium text-[#6c5ce7] hover:text-[#5b4bc9] hover:underline"
+                            >
+                                Register here
                             </Link>
                         </p>
                     </div>
