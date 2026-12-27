@@ -1,5 +1,9 @@
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+export const PASSWORD_PATTERN = /^(?=.*\d)(?=.*[^A-Za-z0-9]).{8,20}$/;
+
+export const PASSWORD_POLICY_MESSAGE =
+  'Use 8 to 20 characters with at least 1 number and 1 special character';
 const PERSONAL_EMAIL_DOMAINS = new Set([
   'gmail.com',
   'googlemail.com',

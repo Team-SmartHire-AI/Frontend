@@ -1,12 +1,20 @@
 import { createBrowserRouter } from 'react-router-dom';
 import {
-  LoginPage,
   CandidateRegister,
+  ForgotPasswordPage,
+  LoginPage,
   OtpVerificationPage,
   RecruiterRegisterPage,
+  ResetPasswordPage,
+  VerifyOtpPage,
 } from '../features/auth';
 import { HomePage } from '../pages/HomePage';
-import { GuestOnlyRoute, ProtectedRoute, VerifyEmailRoute } from './AuthGuards';
+import {
+  GuestOnlyRoute,
+  ProtectedRoute,
+  ResetPasswordRoute,
+  VerifyEmailRoute,
+} from './AuthGuards';
 import { ROUTES } from './routes';
 
 export const router = createBrowserRouter([
@@ -48,6 +56,30 @@ export const router = createBrowserRouter([
       <GuestOnlyRoute>
         <CandidateRegister />
       </GuestOnlyRoute>
+    ),
+  },
+  {
+    path: ROUTES.VERIFY_OTP,
+    element: (
+      <VerifyEmailRoute>
+        <VerifyOtpPage />
+      </VerifyEmailRoute>
+    ),
+  },
+  {
+    path: ROUTES.FORGOT_PASSWORD,
+    element: (
+      <VerifyEmailRoute>
+        <ForgotPasswordPage />
+      </VerifyEmailRoute>
+    ),
+  },
+  {
+    path: ROUTES.RESET_PASSWORD,
+    element: (
+      <ResetPasswordRoute>
+        <ResetPasswordPage />
+      </ResetPasswordRoute>
     ),
   },
 

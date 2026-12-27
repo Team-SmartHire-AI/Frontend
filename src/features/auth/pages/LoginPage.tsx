@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { Controller } from 'react-hook-form';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Alert, Button, Input } from '../../../components/ui';
 import { ROUTES } from '../../../router/routes';
 import { AuthBrandingPanel, SocialAuthButtons } from '../common';
@@ -10,7 +11,28 @@ import {
 import { useLogin } from '../hooks/useLogin';
 
 export const LoginPage = () => {
-  const { control, handleLoginSubmit, loading, error, clearError } = useLogin();
+  const location = useLocation();
+  const locationState = location.state as {
+    verified?: boolean;
+    registered?: boolean;
+    passwordReset?: boolean;
+  } | null;
+  const [showStatusAlert, setShowStatusAlert] = useState(
+    Boolean(
+      locationState?.verified ||
+      locationState?.registered ||
+      locationState?.passwordReset,
+    ),
+  );
+  const {
+    control,
+    handleLoginSubmit,
+    loading,
+    error,
+    isAuthenticated,
+    user,
+    clearError,
+  } = useLogin();
 
   return (
     <div className="min-h-screen grid grid-cols-1 md:grid-cols-12 bg-[#ffffff]">
@@ -28,6 +50,40 @@ export const LoginPage = () => {
                 Sign in with your account to continue.
               </p>
             </div>
+
+            {showStatusAlert && !isAuthenticated && (
+              <div className="mt-6">
+                <Alert
+                  type="success"
+                  title={
+                    locationState?.passwordReset
+                      ? 'Password updated'
+                      : locationState?.verified
+                        ? 'Email verified'
+                        : 'Account created'
+                  }
+                  description={
+                    locationState?.passwordReset
+                      ? 'Your password has been reset. Sign in with your new password.'
+                      : locationState?.verified
+                        ? 'Your email has been verified. Sign in to continue.'
+                        : 'Your account has been created. Sign in to continue.'
+                  }
+                  dismissible
+                  onClose={() => setShowStatusAlert(false)}
+                />
+              </div>
+            )}
+
+            {isAuthenticated && user && (
+              <div className="mt-6">
+                <Alert
+                  type="success"
+                  title="Signed in"
+                  description={`Welcome back, ${user.name} (${user.email}).`}
+                />
+              </div>
+            )}
 
             {error && (
               <div className="mt-6">
@@ -93,12 +149,12 @@ export const LoginPage = () => {
                   )}
                 />
                 <div className="mt-2 flex justify-end">
-                  <button
-                    type="button"
-                    className="text-xs font-medium text-[#6c5ce7] hover:text-[#5b4bc9] hover:underline cursor-pointer"
+                  <Link
+                    to={ROUTES.FORGOT_PASSWORD}
+                    className="text-xs font-medium text-[#6c5ce7] hover:text-[#5b4bc9] hover:underline"
                   >
                     Forgot password?
-                  </button>
+                  </Link>
                 </div>
               </div>
 

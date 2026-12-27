@@ -2,21 +2,30 @@ import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { AuthState } from '../types/auth.types';
 import {
   loginThunk,
-  registerThunk,
   logoutThunk,
   refreshSessionThunk,
   registerRecruiterThunk,
+  registerThunk,
   resendOtpThunk,
+  resetPasswordThunk,
   verifyOtpThunk,
 } from './authThunk';
 
 const initialState: AuthState = {
   user: null,
   accessToken: null,
+  pendingVerificationEmail: null,
+  otpResentMessage: null,
   isAuthenticated: false,
   loading: false,
   error: null,
 };
+
+function isEmailVerificationOtp(action: {
+  meta?: { arg?: { purpose?: string } };
+}): boolean {
+  return (action.meta?.arg?.purpose ?? 'EMAIL_VERIFICATION') === 'EMAIL_VERIFICATION';
+}
 
 const authSlice = createSlice({
   name: 'auth',
@@ -25,6 +34,12 @@ const authSlice = createSlice({
     clearAuthError(state) {
       state.error = null;
     },
+    clearOtpResentMessage(state) {
+      state.otpResentMessage = null;
+    },
+    clearPendingVerificationEmail(state) {
+      state.pendingVerificationEmail = null;
+    },
     setAccessToken(state, action: PayloadAction<string>) {
       state.accessToken = action.payload;
       state.isAuthenticated = true;
@@ -32,6 +47,8 @@ const authSlice = createSlice({
     logout(state) {
       state.user = null;
       state.accessToken = null;
+      state.pendingVerificationEmail = null;
+      state.otpResentMessage = null;
       state.isAuthenticated = false;
       state.error = null;
     },
@@ -46,13 +63,14 @@ const authSlice = createSlice({
         state.loading = false;
         state.user = action.payload.user;
         state.accessToken = action.payload.accessToken;
+        state.pendingVerificationEmail = null;
         state.isAuthenticated = true;
         state.error = null;
       })
       .addCase(loginThunk.rejected, (state, action) => {
         state.loading = false;
         state.error =
-          action.payload ?? 'Failed to sign in. Please try again.';
+          action.payload?.message ?? 'Failed to sign in. Please try again.';
       })
       .addCase(registerRecruiterThunk.pending, (state) => {
         state.loading = true;
@@ -60,43 +78,90 @@ const authSlice = createSlice({
       })
       .addCase(registerRecruiterThunk.fulfilled, (state, action) => {
         state.loading = false;
-        state.user = action.payload.user;
+        if (!state.isAuthenticated) {
+          state.user = action.payload.user;
+        }
+        state.pendingVerificationEmail = action.payload.user.email;
         state.error = null;
       })
       .addCase(registerRecruiterThunk.rejected, (state, action) => {
         state.loading = false;
         state.error =
-          action.payload ??
+          action.payload?.message ??
           'Failed to create company account. Please try again.';
       })
-      .addCase(verifyOtpThunk.pending, (state) => {
+      .addCase(registerThunk.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+        state.otpResentMessage = null;
+      })
+      .addCase(registerThunk.fulfilled, (state, action) => {
+        state.loading = false;
+        state.pendingVerificationEmail = action.payload.user.email;
+        state.error = null;
+      })
+      .addCase(registerThunk.rejected, (state, action) => {
+        state.loading = false;
+        state.error =
+          action.payload?.message ??
+          'We could not create your account. Please try again.';
+      })
+      .addCase(verifyOtpThunk.pending, (state, action) => {
+        if (!isEmailVerificationOtp(action)) return;
         state.loading = true;
         state.error = null;
       })
       .addCase(verifyOtpThunk.fulfilled, (state, action) => {
+        if (!isEmailVerificationOtp(action)) return;
+
         state.loading = false;
-        state.user = action.payload.user;
+        state.pendingVerificationEmail = null;
+        state.otpResentMessage = null;
         state.error = null;
+
+        if (action.payload.accessToken) {
+          state.user = action.payload.user;
+          state.accessToken = action.payload.accessToken;
+          state.isAuthenticated = true;
+        } else if (!state.isAuthenticated) {
+          // Preserve unauthenticated status unless the backend establishes a session.
+          state.user = action.payload.user;
+        }
       })
       .addCase(verifyOtpThunk.rejected, (state, action) => {
+        if (!isEmailVerificationOtp(action)) return;
         state.loading = false;
         state.error =
-          action.payload ??
-          'Failed to verify code. Please check the code and try again.';
+          action.payload?.message ??
+          'Invalid or expired verification code. Please try again.';
       })
-      .addCase(resendOtpThunk.pending, (state) => {
+      .addCase(resendOtpThunk.pending, (state, action) => {
+        if (!isEmailVerificationOtp(action)) return;
         state.loading = true;
         state.error = null;
+        state.otpResentMessage = null;
       })
-      .addCase(resendOtpThunk.fulfilled, (state) => {
+      .addCase(resendOtpThunk.fulfilled, (state, action) => {
+        if (!isEmailVerificationOtp(action)) return;
         state.loading = false;
+        state.otpResentMessage = action.payload;
         state.error = null;
       })
       .addCase(resendOtpThunk.rejected, (state, action) => {
+        if (!isEmailVerificationOtp(action)) return;
         state.loading = false;
         state.error =
-          action.payload ??
-          'Failed to resend verification code. Please try again.';
+          action.payload?.message ??
+          'Unable to resend verification code. Please try again.';
+      })
+      .addCase(resetPasswordThunk.fulfilled, (state, action) => {
+        state.loading = false;
+        state.user = action.payload.user;
+        state.accessToken = action.payload.accessToken;
+        state.isAuthenticated = true;
+        state.pendingVerificationEmail = null;
+        state.otpResentMessage = null;
+        state.error = null;
       })
       .addCase(logoutThunk.pending, (state) => {
         state.loading = true;
@@ -104,6 +169,8 @@ const authSlice = createSlice({
       .addCase(logoutThunk.fulfilled, (state) => {
         state.user = null;
         state.accessToken = null;
+        state.pendingVerificationEmail = null;
+        state.otpResentMessage = null;
         state.isAuthenticated = false;
         state.loading = false;
         state.error = null;
@@ -111,23 +178,11 @@ const authSlice = createSlice({
       .addCase(logoutThunk.rejected, (state) => {
         state.user = null;
         state.accessToken = null;
+        state.pendingVerificationEmail = null;
+        state.otpResentMessage = null;
         state.isAuthenticated = false;
         state.loading = false;
         state.error = null;
-      })
-      .addCase(registerThunk.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-      })
-      .addCase(registerThunk.fulfilled, (state) => {
-        state.loading = false;
-        state.error = null;
-      })
-      .addCase(registerThunk.rejected, (state, action) => {
-        state.loading = false;
-        state.error =
-          action.payload ??
-          'We could not create your account. Please try again.';
       })
       .addCase(refreshSessionThunk.fulfilled, (state, action) => {
         state.user = action.payload.user;
@@ -145,5 +200,11 @@ const authSlice = createSlice({
   },
 });
 
-export const { clearAuthError, logout, setAccessToken } = authSlice.actions;
+export const {
+  clearAuthError,
+  clearOtpResentMessage,
+  clearPendingVerificationEmail,
+  logout,
+  setAccessToken,
+} = authSlice.actions;
 export default authSlice.reducer;
