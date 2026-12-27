@@ -42,7 +42,7 @@ const validate = (values: ResetPasswordFormState): ResetPasswordErrors => {
 };
 
 export const ResetPasswordPage = () => {
-    const { loading, error, handleResetPassword, clearError } =
+    const { loading, error, handleResetPassword, clearError, cancelRecovery } =
         useResetPassword();
 
     const [values, setValues] = useState<ResetPasswordFormState>({
@@ -179,6 +179,7 @@ export const ResetPasswordPage = () => {
                                     Back to{' '}
                                     <Link
                                         to={ROUTES.LOGIN}
+                                        onClick={cancelRecovery}
                                         className="font-medium text-[#6c5ce7] hover:text-[#5b4bc9] hover:underline"
                                     >
                                         Sign in

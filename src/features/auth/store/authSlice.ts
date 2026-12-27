@@ -1,7 +1,6 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { AuthState } from '../types/auth.types';
 import {
-  forgotPasswordThunk,
   loginThunk,
   logoutThunk,
   refreshSessionThunk,
@@ -16,14 +15,17 @@ const initialState: AuthState = {
   user: null,
   accessToken: null,
   pendingVerificationEmail: null,
-  pendingVerificationPurpose: null,
-  passwordResetToken: null,
   otpResentMessage: null,
-  forgotPasswordMessage: null,
   isAuthenticated: false,
   loading: false,
   error: null,
 };
+
+function isEmailVerificationOtp(action: {
+  meta?: { arg?: { purpose?: string } };
+}): boolean {
+  return (action.meta?.arg?.purpose ?? 'EMAIL_VERIFICATION') === 'EMAIL_VERIFICATION';
+}
 
 const authSlice = createSlice({
   name: 'auth',
@@ -35,13 +37,8 @@ const authSlice = createSlice({
     clearOtpResentMessage(state) {
       state.otpResentMessage = null;
     },
-    clearForgotPasswordMessage(state) {
-      state.forgotPasswordMessage = null;
-    },
     clearPendingVerificationEmail(state) {
       state.pendingVerificationEmail = null;
-      state.pendingVerificationPurpose = null;
-      state.passwordResetToken = null;
     },
     setAccessToken(state, action: PayloadAction<string>) {
       state.accessToken = action.payload;
@@ -51,10 +48,7 @@ const authSlice = createSlice({
       state.user = null;
       state.accessToken = null;
       state.pendingVerificationEmail = null;
-      state.pendingVerificationPurpose = null;
-      state.passwordResetToken = null;
       state.otpResentMessage = null;
-      state.forgotPasswordMessage = null;
       state.isAuthenticated = false;
       state.error = null;
     },
@@ -70,7 +64,6 @@ const authSlice = createSlice({
         state.user = action.payload.user;
         state.accessToken = action.payload.accessToken;
         state.pendingVerificationEmail = null;
-        state.pendingVerificationPurpose = null;
         state.isAuthenticated = true;
         state.error = null;
       })
@@ -85,7 +78,10 @@ const authSlice = createSlice({
       })
       .addCase(registerRecruiterThunk.fulfilled, (state, action) => {
         state.loading = false;
-        state.user = action.payload.user;
+        if (!state.isAuthenticated) {
+          state.user = action.payload.user;
+        }
+        state.pendingVerificationEmail = action.payload.user.email;
         state.error = null;
       })
       .addCase(registerRecruiterThunk.rejected, (state, action) => {
@@ -102,7 +98,6 @@ const authSlice = createSlice({
       .addCase(registerThunk.fulfilled, (state, action) => {
         state.loading = false;
         state.pendingVerificationEmail = action.payload.user.email;
-        state.pendingVerificationPurpose = 'EMAIL_VERIFICATION';
         state.error = null;
       })
       .addCase(registerThunk.rejected, (state, action) => {
@@ -111,67 +106,53 @@ const authSlice = createSlice({
           action.payload?.message ??
           'We could not create your account. Please try again.';
       })
-      .addCase(verifyOtpThunk.pending, (state) => {
+      .addCase(verifyOtpThunk.pending, (state, action) => {
+        if (!isEmailVerificationOtp(action)) return;
         state.loading = true;
         state.error = null;
       })
       .addCase(verifyOtpThunk.fulfilled, (state, action) => {
+        if (!isEmailVerificationOtp(action)) return;
+
         state.loading = false;
-        state.user = action.payload.user;
-        if (action.payload.accessToken) {
-          state.accessToken = action.payload.accessToken;
-          state.isAuthenticated = true;
-        }
-        state.passwordResetToken = action.payload.resetToken ?? null;
         state.pendingVerificationEmail = null;
-        state.pendingVerificationPurpose = null;
         state.otpResentMessage = null;
         state.error = null;
+
+        if (action.payload.accessToken) {
+          state.user = action.payload.user;
+          state.accessToken = action.payload.accessToken;
+          state.isAuthenticated = true;
+        } else if (!state.isAuthenticated) {
+          // Preserve unauthenticated status unless the backend establishes a session.
+          state.user = action.payload.user;
+        }
       })
       .addCase(verifyOtpThunk.rejected, (state, action) => {
+        if (!isEmailVerificationOtp(action)) return;
         state.loading = false;
         state.error =
           action.payload?.message ??
           'Invalid or expired verification code. Please try again.';
       })
-      .addCase(resendOtpThunk.pending, (state) => {
+      .addCase(resendOtpThunk.pending, (state, action) => {
+        if (!isEmailVerificationOtp(action)) return;
         state.loading = true;
         state.error = null;
         state.otpResentMessage = null;
       })
       .addCase(resendOtpThunk.fulfilled, (state, action) => {
+        if (!isEmailVerificationOtp(action)) return;
         state.loading = false;
         state.otpResentMessage = action.payload;
         state.error = null;
       })
       .addCase(resendOtpThunk.rejected, (state, action) => {
+        if (!isEmailVerificationOtp(action)) return;
         state.loading = false;
         state.error =
           action.payload?.message ??
           'Unable to resend verification code. Please try again.';
-      })
-      .addCase(forgotPasswordThunk.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-        state.forgotPasswordMessage = null;
-        state.passwordResetToken = null;
-      })
-      .addCase(forgotPasswordThunk.fulfilled, (state, action) => {
-        state.loading = false;
-        state.pendingVerificationEmail = action.payload.email;
-        state.pendingVerificationPurpose = 'PASSWORD_RESET';
-        state.forgotPasswordMessage = action.payload.message;
-        state.error = null;
-      })
-      .addCase(forgotPasswordThunk.rejected, (state, action) => {
-        state.loading = false;
-        state.error =
-          action.payload?.message ??
-          'Unable to send password reset code. Please try again.';
-      })
-      .addCase(resetPasswordThunk.pending, (state) => {
-        state.loading = true;
-        state.error = null;
       })
       .addCase(resetPasswordThunk.fulfilled, (state, action) => {
         state.loading = false;
@@ -179,15 +160,8 @@ const authSlice = createSlice({
         state.accessToken = action.payload.accessToken;
         state.isAuthenticated = true;
         state.pendingVerificationEmail = null;
-        state.pendingVerificationPurpose = null;
-        state.passwordResetToken = null;
+        state.otpResentMessage = null;
         state.error = null;
-      })
-      .addCase(resetPasswordThunk.rejected, (state, action) => {
-        state.loading = false;
-        state.error =
-          action.payload?.message ??
-          'Unable to reset your password. Please try again.';
       })
       .addCase(logoutThunk.pending, (state) => {
         state.loading = true;
@@ -196,10 +170,7 @@ const authSlice = createSlice({
         state.user = null;
         state.accessToken = null;
         state.pendingVerificationEmail = null;
-        state.pendingVerificationPurpose = null;
-        state.passwordResetToken = null;
         state.otpResentMessage = null;
-        state.forgotPasswordMessage = null;
         state.isAuthenticated = false;
         state.loading = false;
         state.error = null;
@@ -208,10 +179,7 @@ const authSlice = createSlice({
         state.user = null;
         state.accessToken = null;
         state.pendingVerificationEmail = null;
-        state.pendingVerificationPurpose = null;
-        state.passwordResetToken = null;
         state.otpResentMessage = null;
-        state.forgotPasswordMessage = null;
         state.isAuthenticated = false;
         state.loading = false;
         state.error = null;
@@ -234,7 +202,6 @@ const authSlice = createSlice({
 
 export const {
   clearAuthError,
-  clearForgotPasswordMessage,
   clearOtpResentMessage,
   clearPendingVerificationEmail,
   logout,

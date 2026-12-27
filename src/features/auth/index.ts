@@ -16,13 +16,19 @@ export {
 } from './pages';
 export {
   clearAuthError,
-  clearForgotPasswordMessage,
   clearOtpResentMessage,
   clearPendingVerificationEmail,
   default as authReducer,
   logout,
   setAccessToken,
 } from './store/authSlice';
+export {
+  clearForgotPasswordMessage,
+  clearPasswordRecoveryState,
+  clearRecoveryError,
+  clearRecoveryOtpMessage,
+  default as passwordRecoveryReducer,
+} from './store/passwordRecoverySlice';
 export {
   forgotPasswordThunk,
   loginThunk,
@@ -33,6 +39,7 @@ export {
   resendOtpThunk,
   resetPasswordThunk,
   verifyOtpThunk,
+  verifyPasswordResetOtpThunk,
 } from './store/authThunk';
 export type {
   AuthState,
@@ -43,6 +50,7 @@ export type {
   LoginFormValues,
   LoginResponseData,
   OtpPurpose,
+  PasswordRecoveryState,
   RecruiterRegisterFormValues,
   RecruiterRegisterPayload,
   RecruiterRegisterResponseData,

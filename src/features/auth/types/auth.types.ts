@@ -98,11 +98,17 @@ export interface AuthState {
   user: AuthUser | null;
   accessToken: string | null;
   pendingVerificationEmail: string | null;
-  pendingVerificationPurpose: OtpPurpose | null;
-  passwordResetToken: string | null;
   otpResentMessage: string | null;
-  forgotPasswordMessage: string | null;
   isAuthenticated: boolean;
+  loading: boolean;
+  error: string | null;
+}
+
+export interface PasswordRecoveryState {
+  email: string | null;
+  resetToken: string | null;
+  forgotPasswordMessage: string | null;
+  otpResentMessage: string | null;
   loading: boolean;
   error: string | null;
 }

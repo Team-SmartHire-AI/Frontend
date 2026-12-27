@@ -2,8 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ROUTES } from '../../../router/routes';
 import { useAppDispatch, useAppSelector } from '../../../store/hooks';
-import { clearAuthError } from '../store/authSlice';
 import { resetPasswordThunk } from '../store/authThunk';
+import {
+  clearPasswordRecoveryState,
+  clearRecoveryError,
+} from '../store/passwordRecoverySlice';
 
 interface ResetPasswordLocationState {
   resetToken?: string;
@@ -14,8 +17,8 @@ export const useResetPassword = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
-  const { loading, error, passwordResetToken } = useAppSelector(
-    (state) => state.auth,
+  const { loading, error, resetToken } = useAppSelector(
+    (state) => state.passwordRecovery,
   );
   const [tokenError, setTokenError] = useState<string | null>(null);
 
@@ -25,11 +28,11 @@ export const useResetPassword = () => {
       ? locationState.resetToken.trim()
       : '';
   const queryToken = searchParams.get('token')?.trim() ?? '';
-  const token = passwordResetToken?.trim() || routeToken || queryToken;
+  const token = resetToken?.trim() || routeToken || queryToken;
 
   useEffect(() => {
     return () => {
-      dispatch(clearAuthError());
+      dispatch(clearRecoveryError());
     };
   }, [dispatch]);
 
@@ -53,7 +56,7 @@ export const useResetPassword = () => {
 
         navigate(ROUTES.HOME, { replace: true });
       } catch {
-        // Rejection state is managed by authSlice
+        // Rejection state is managed by passwordRecoverySlice
       }
     },
     [dispatch, navigate, token],
@@ -61,7 +64,11 @@ export const useResetPassword = () => {
 
   const clearError = useCallback(() => {
     setTokenError(null);
-    dispatch(clearAuthError());
+    dispatch(clearRecoveryError());
+  }, [dispatch]);
+
+  const cancelRecovery = useCallback(() => {
+    dispatch(clearPasswordRecoveryState());
   }, [dispatch]);
 
   return {
@@ -69,5 +76,6 @@ export const useResetPassword = () => {
     error: tokenError ?? error,
     handleResetPassword,
     clearError,
+    cancelRecovery,
   };
 };

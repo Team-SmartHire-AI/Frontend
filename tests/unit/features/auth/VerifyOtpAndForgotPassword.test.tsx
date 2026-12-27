@@ -333,7 +333,8 @@ describe('Register, Verify OTP, Forgot Password & Reset Password Flows', () => {
     expect(memoryRouter.state.location.pathname).toBe(ROUTES.HOME);
     expect(store.getState().auth.isAuthenticated).toBe(true);
     expect(store.getState().auth.accessToken).toBe('jwt-reset-access-token');
-    expect(store.getState().auth.passwordResetToken).toBeNull();
+    expect(store.getState().passwordRecovery.resetToken).toBeNull();
+    expect(store.getState().passwordRecovery.email).toBeNull();
   }, 15_000);
 
   it('rejects new passwords missing a special character or exceeding 20 characters', async () => {

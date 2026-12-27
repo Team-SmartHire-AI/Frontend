@@ -2,22 +2,22 @@ import { useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '../../../router/routes';
 import { useAppDispatch, useAppSelector } from '../../../store/hooks';
-import {
-  clearAuthError,
-  clearForgotPasswordMessage,
-} from '../store/authSlice';
 import { forgotPasswordThunk } from '../store/authThunk';
+import {
+  clearForgotPasswordMessage,
+  clearRecoveryError,
+} from '../store/passwordRecoverySlice';
 
 export const useForgotPassword = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const { loading, error, forgotPasswordMessage } = useAppSelector(
-    (state) => state.auth,
+    (state) => state.passwordRecovery,
   );
 
   useEffect(() => {
     return () => {
-      dispatch(clearAuthError());
+      dispatch(clearRecoveryError());
       dispatch(clearForgotPasswordMessage());
     };
   }, [dispatch]);
@@ -36,14 +36,14 @@ export const useForgotPassword = () => {
           state: { email: normalizedEmail, purpose: 'PASSWORD_RESET' },
         });
       } catch {
-        // Error state is handled by authSlice
+        // Error state is handled by passwordRecoverySlice
       }
     },
     [dispatch, navigate],
   );
 
   const clearError = useCallback(() => {
-    dispatch(clearAuthError());
+    dispatch(clearRecoveryError());
   }, [dispatch]);
 
   const clearSuccess = useCallback(() => {

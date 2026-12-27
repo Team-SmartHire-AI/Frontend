@@ -158,6 +158,28 @@ export const verifyOtpThunk = createAsyncThunk<
   }
 });
 
+export const verifyPasswordResetOtpThunk = createAsyncThunk<
+  VerifyOtpResponseData,
+  { email: string; otp: string },
+  { rejectValue: AuthThunkError }
+>('passwordRecovery/verifyOtp', async (payload, { rejectWithValue }) => {
+  try {
+    const response = await authService.verifyOtp({
+      email: payload.email,
+      otp: payload.otp,
+      purpose: 'PASSWORD_RESET',
+    });
+    return response.data;
+  } catch (error) {
+    return rejectWithValue(
+      extractThunkError(
+        error,
+        'Invalid or expired verification code. Please try again.',
+      ),
+    );
+  }
+});
+
 export const resendOtpThunk = createAsyncThunk<
   string,
   ResendOtpPayload,

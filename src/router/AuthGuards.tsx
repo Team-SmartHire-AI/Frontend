@@ -54,8 +54,11 @@ export const VerifyEmailRoute = ({ children }: GuardProps) => {
 
 export const ResetPasswordRoute = ({ children }: GuardProps) => {
   const location = useLocation();
-  const { isAuthenticated, accessToken, passwordResetToken } = useAppSelector(
+  const { isAuthenticated, accessToken } = useAppSelector(
     (state) => state.auth,
+  );
+  const recoveryResetToken = useAppSelector(
+    (state) => state.passwordRecovery.resetToken,
   );
   const hasSession = isAuthenticated && Boolean(accessToken);
 
@@ -68,7 +71,7 @@ export const ResetPasswordRoute = ({ children }: GuardProps) => {
     typeof locationState?.resetToken === 'string' &&
     locationState.resetToken.trim().length > 0;
 
-  if (!passwordResetToken && !hasRouteResetToken) {
+  if (!recoveryResetToken && !hasRouteResetToken) {
     return <Navigate to={ROUTES.FORGOT_PASSWORD} replace />;
   }
 
