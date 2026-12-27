@@ -6,11 +6,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CandidateRegister,
   ForgotPasswordPage,
-  LoginPage,
   ResetPasswordPage,
   VerifyOtpPage,
 } from '../../../../src/features/auth';
 import { authService } from '../../../../src/features/auth/services/auth.service';
+import {
+  ProtectedRoute,
+  ResetPasswordRoute,
+} from '../../../../src/router/AuthGuards';
 import { ROUTES } from '../../../../src/router/routes';
 import { rootReducer } from '../../../../src/store/rootReducer';
 import {
@@ -47,7 +50,7 @@ describe('Register, Verify OTP, Forgot Password & Reset Password Flows', () => {
     expect(memoryRouter.state.location.pathname).toBe(ROUTES.REGISTER);
   });
 
-  it('completes Register -> Verify OTP -> Login workflow', async () => {
+  it('completes Register -> Verify OTP -> Home workflow as authenticated user', async () => {
     const user = userEvent.setup();
     vi.spyOn(authService, 'register').mockResolvedValueOnce({
       success: true,
@@ -71,6 +74,7 @@ describe('Register, Verify OTP, Forgot Password & Reset Password Flows', () => {
           email: 'jane@example.com',
           status: 'ACTIVE',
         },
+        accessToken: 'jwt-verified-access-token',
       },
     });
 
@@ -79,7 +83,14 @@ describe('Register, Verify OTP, Forgot Password & Reset Password Flows', () => {
       [
         { path: ROUTES.REGISTER, element: <CandidateRegister /> },
         { path: ROUTES.VERIFY_OTP, element: <VerifyOtpPage /> },
-        { path: ROUTES.LOGIN, element: <LoginPage /> },
+        {
+          path: ROUTES.HOME,
+          element: (
+            <ProtectedRoute>
+              <div>Home Page</div>
+            </ProtectedRoute>
+          ),
+        },
       ],
       { initialEntries: [ROUTES.REGISTER] },
     );
@@ -118,10 +129,10 @@ describe('Register, Verify OTP, Forgot Password & Reset Password Flows', () => {
       });
     });
 
-    expect(
-      await screen.findByText('Your email has been verified. Sign in to continue.'),
-    ).toBeInTheDocument();
-    expect(memoryRouter.state.location.pathname).toBe(ROUTES.LOGIN);
+    expect(await screen.findByText('Home Page')).toBeInTheDocument();
+    expect(memoryRouter.state.location.pathname).toBe(ROUTES.HOME);
+    expect(store.getState().auth.isAuthenticated).toBe(true);
+    expect(store.getState().auth.accessToken).toBe('jwt-verified-access-token');
   }, 15_000);
 
   it('allows resending OTP after 30s countdown and displays confirmation', async () => {
@@ -174,7 +185,34 @@ describe('Register, Verify OTP, Forgot Password & Reset Password Flows', () => {
     ).toBeInTheDocument();
   });
 
-  it('completes ForgotPassword -> Verify OTP -> ResetPassword -> Login workflow', async () => {
+  it('redirects direct /reset-password visits without completed OTP verification back to /forgot-password', () => {
+    const store = configureStore({ reducer: rootReducer });
+    const memoryRouter = createMemoryRouter(
+      [
+        {
+          path: ROUTES.RESET_PASSWORD,
+          element: (
+            <ResetPasswordRoute>
+              <ResetPasswordPage />
+            </ResetPasswordRoute>
+          ),
+        },
+        { path: ROUTES.FORGOT_PASSWORD, element: <div>Forgot Password Page</div> },
+      ],
+      { initialEntries: [`${ROUTES.RESET_PASSWORD}?token=unverified_fake_token`] },
+    );
+
+    render(
+      <Provider store={store}>
+        <RouterProvider router={memoryRouter} />
+      </Provider>,
+    );
+
+    expect(screen.getByText('Forgot Password Page')).toBeInTheDocument();
+    expect(memoryRouter.state.location.pathname).toBe(ROUTES.FORGOT_PASSWORD);
+  });
+
+  it('completes ForgotPassword -> Verify OTP -> ResetPassword -> Home workflow as authenticated user', async () => {
     const user = userEvent.setup();
     const forgotSpy = vi
       .spyOn(authService, 'forgotPassword')
@@ -201,16 +239,38 @@ describe('Register, Verify OTP, Forgot Password & Reset Password Flows', () => {
       .mockResolvedValueOnce({
         success: true,
         message: 'Password has been reset successfully',
-        data: null,
+        data: {
+          user: {
+            id: 'user-1',
+            name: 'Jane Doe',
+            email: 'jane@example.com',
+            status: 'ACTIVE',
+          },
+          accessToken: 'jwt-reset-access-token',
+        },
       });
 
     const store = configureStore({ reducer: rootReducer });
     const memoryRouter = createMemoryRouter(
       [
-        { path: ROUTES.LOGIN, element: <LoginPage /> },
+        {
+          path: ROUTES.HOME,
+          element: (
+            <ProtectedRoute>
+              <div>Home Page</div>
+            </ProtectedRoute>
+          ),
+        },
         { path: ROUTES.FORGOT_PASSWORD, element: <ForgotPasswordPage /> },
         { path: ROUTES.VERIFY_OTP, element: <VerifyOtpPage /> },
-        { path: ROUTES.RESET_PASSWORD, element: <ResetPasswordPage /> },
+        {
+          path: ROUTES.RESET_PASSWORD,
+          element: (
+            <ResetPasswordRoute>
+              <ResetPasswordPage />
+            </ResetPasswordRoute>
+          ),
+        },
       ],
       { initialEntries: [ROUTES.FORGOT_PASSWORD] },
     );
@@ -256,25 +316,53 @@ describe('Register, Verify OTP, Forgot Password & Reset Password Flows', () => {
       await screen.findByRole('heading', { name: 'Create new password' }),
     ).toBeInTheDocument();
     expect(memoryRouter.state.location.pathname).toBe(ROUTES.RESET_PASSWORD);
+    expect(memoryRouter.state.location.search).toBe('');
 
-    await user.type(screen.getByLabelText('New password'), 'NewPassword1');
-    await user.type(screen.getByLabelText('Confirm password'), 'NewPassword1');
+    await user.type(screen.getByLabelText('New password'), 'NewPassword@1');
+    await user.type(screen.getByLabelText('Confirm password'), 'NewPassword@1');
     await user.click(screen.getByRole('button', { name: 'Reset password' }));
 
     await waitFor(() => {
       expect(resetSpy).toHaveBeenCalledWith({
         token: 'valid_reset_token_123456',
-        newPassword: 'NewPassword1',
+        newPassword: 'NewPassword@1',
       });
     });
 
+    expect(await screen.findByText('Home Page')).toBeInTheDocument();
+    expect(memoryRouter.state.location.pathname).toBe(ROUTES.HOME);
+    expect(store.getState().auth.isAuthenticated).toBe(true);
+    expect(store.getState().auth.accessToken).toBe('jwt-reset-access-token');
+    expect(store.getState().auth.passwordResetToken).toBeNull();
+  }, 15_000);
+
+  it('rejects new passwords missing a special character or exceeding 20 characters', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ResetPasswordPage />, {
+      route: `${ROUTES.RESET_PASSWORD}?token=valid_reset_token_123456`,
+    });
+
+    const passwordInput = screen.getByLabelText('New password');
+    await user.type(passwordInput, 'NewPassword1');
+    await user.type(screen.getByLabelText('Confirm password'), 'NewPassword1');
+    await user.click(screen.getByRole('button', { name: 'Reset password' }));
+
     expect(
       await screen.findByText(
-        'Your password has been reset. Sign in with your new password.',
+        'Use 8 to 20 characters with at least 1 number and 1 special character',
       ),
     ).toBeInTheDocument();
-    expect(memoryRouter.state.location.pathname).toBe(ROUTES.LOGIN);
-  }, 15_000);
+
+    await user.clear(passwordInput);
+    await user.type(passwordInput, 'TooLongPassword@12345');
+    await user.click(screen.getByRole('button', { name: 'Reset password' }));
+
+    expect(
+      await screen.findByText(
+        'Use 8 to 20 characters with at least 1 number and 1 special character',
+      ),
+    ).toBeInTheDocument();
+  });
 
   it('shows error when reset-password route is missing a token', async () => {
     const user = userEvent.setup();
@@ -282,8 +370,8 @@ describe('Register, Verify OTP, Forgot Password & Reset Password Flows', () => {
       route: ROUTES.RESET_PASSWORD,
     });
 
-    await user.type(screen.getByLabelText('New password'), 'NewPassword1');
-    await user.type(screen.getByLabelText('Confirm password'), 'NewPassword1');
+    await user.type(screen.getByLabelText('New password'), 'NewPassword@1');
+    await user.type(screen.getByLabelText('Confirm password'), 'NewPassword@1');
     await user.click(screen.getByRole('button', { name: 'Reset password' }));
 
     expect(

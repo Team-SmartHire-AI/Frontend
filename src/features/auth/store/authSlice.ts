@@ -17,6 +17,7 @@ const initialState: AuthState = {
   accessToken: null,
   pendingVerificationEmail: null,
   pendingVerificationPurpose: null,
+  passwordResetToken: null,
   otpResentMessage: null,
   forgotPasswordMessage: null,
   isAuthenticated: false,
@@ -40,6 +41,7 @@ const authSlice = createSlice({
     clearPendingVerificationEmail(state) {
       state.pendingVerificationEmail = null;
       state.pendingVerificationPurpose = null;
+      state.passwordResetToken = null;
     },
     setAccessToken(state, action: PayloadAction<string>) {
       state.accessToken = action.payload;
@@ -50,6 +52,7 @@ const authSlice = createSlice({
       state.accessToken = null;
       state.pendingVerificationEmail = null;
       state.pendingVerificationPurpose = null;
+      state.passwordResetToken = null;
       state.otpResentMessage = null;
       state.forgotPasswordMessage = null;
       state.isAuthenticated = false;
@@ -115,6 +118,11 @@ const authSlice = createSlice({
       .addCase(verifyOtpThunk.fulfilled, (state, action) => {
         state.loading = false;
         state.user = action.payload.user;
+        if (action.payload.accessToken) {
+          state.accessToken = action.payload.accessToken;
+          state.isAuthenticated = true;
+        }
+        state.passwordResetToken = action.payload.resetToken ?? null;
         state.pendingVerificationEmail = null;
         state.pendingVerificationPurpose = null;
         state.otpResentMessage = null;
@@ -146,6 +154,7 @@ const authSlice = createSlice({
         state.loading = true;
         state.error = null;
         state.forgotPasswordMessage = null;
+        state.passwordResetToken = null;
       })
       .addCase(forgotPasswordThunk.fulfilled, (state, action) => {
         state.loading = false;
@@ -164,10 +173,14 @@ const authSlice = createSlice({
         state.loading = true;
         state.error = null;
       })
-      .addCase(resetPasswordThunk.fulfilled, (state) => {
+      .addCase(resetPasswordThunk.fulfilled, (state, action) => {
         state.loading = false;
+        state.user = action.payload.user;
+        state.accessToken = action.payload.accessToken;
+        state.isAuthenticated = true;
         state.pendingVerificationEmail = null;
         state.pendingVerificationPurpose = null;
+        state.passwordResetToken = null;
         state.error = null;
       })
       .addCase(resetPasswordThunk.rejected, (state, action) => {
@@ -184,6 +197,7 @@ const authSlice = createSlice({
         state.accessToken = null;
         state.pendingVerificationEmail = null;
         state.pendingVerificationPurpose = null;
+        state.passwordResetToken = null;
         state.otpResentMessage = null;
         state.forgotPasswordMessage = null;
         state.isAuthenticated = false;
@@ -195,6 +209,7 @@ const authSlice = createSlice({
         state.accessToken = null;
         state.pendingVerificationEmail = null;
         state.pendingVerificationPurpose = null;
+        state.passwordResetToken = null;
         state.otpResentMessage = null;
         state.forgotPasswordMessage = null;
         state.isAuthenticated = false;

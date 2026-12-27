@@ -9,7 +9,12 @@ import {
   VerifyOtpPage,
 } from '../features/auth';
 import { HomePage } from '../pages/HomePage';
-import { GuestOnlyRoute, ProtectedRoute, VerifyEmailRoute } from './AuthGuards';
+import {
+  GuestOnlyRoute,
+  ProtectedRoute,
+  ResetPasswordRoute,
+  VerifyEmailRoute,
+} from './AuthGuards';
 import { ROUTES } from './routes';
 
 export const router = createBrowserRouter([
@@ -55,15 +60,27 @@ export const router = createBrowserRouter([
   },
   {
     path: ROUTES.VERIFY_OTP,
-    element: <VerifyOtpPage />,
+    element: (
+      <VerifyEmailRoute>
+        <VerifyOtpPage />
+      </VerifyEmailRoute>
+    ),
   },
   {
     path: ROUTES.FORGOT_PASSWORD,
-    element: <ForgotPasswordPage />,
+    element: (
+      <VerifyEmailRoute>
+        <ForgotPasswordPage />
+      </VerifyEmailRoute>
+    ),
   },
   {
     path: ROUTES.RESET_PASSWORD,
-    element: <ResetPasswordPage />,
+    element: (
+      <ResetPasswordRoute>
+        <ResetPasswordPage />
+      </ResetPasswordRoute>
+    ),
   },
 
   // Add feature, auth, or protected layout routes here

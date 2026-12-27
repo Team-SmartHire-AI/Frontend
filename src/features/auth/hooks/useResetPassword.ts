@@ -1,18 +1,31 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ROUTES } from '../../../router/routes';
 import { useAppDispatch, useAppSelector } from '../../../store/hooks';
 import { clearAuthError } from '../store/authSlice';
 import { resetPasswordThunk } from '../store/authThunk';
 
+interface ResetPasswordLocationState {
+  resetToken?: string;
+}
+
 export const useResetPassword = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
-  const { loading, error } = useAppSelector((state) => state.auth);
+  const { loading, error, passwordResetToken } = useAppSelector(
+    (state) => state.auth,
+  );
   const [tokenError, setTokenError] = useState<string | null>(null);
 
-  const token = searchParams.get('token')?.trim() ?? '';
+  const locationState = location.state as ResetPasswordLocationState | null;
+  const routeToken =
+    typeof locationState?.resetToken === 'string'
+      ? locationState.resetToken.trim()
+      : '';
+  const queryToken = searchParams.get('token')?.trim() ?? '';
+  const token = passwordResetToken?.trim() || routeToken || queryToken;
 
   useEffect(() => {
     return () => {
@@ -38,10 +51,7 @@ export const useResetPassword = () => {
           }),
         ).unwrap();
 
-        navigate(ROUTES.LOGIN, {
-          replace: true,
-          state: { passwordReset: true },
-        });
+        navigate(ROUTES.HOME, { replace: true });
       } catch {
         // Rejection state is managed by authSlice
       }

@@ -163,17 +163,14 @@ export const useOtpVerification = () => {
         ).unwrap();
 
         if (purpose === 'PASSWORD_RESET' && result.resetToken) {
-          navigate(
-            `${ROUTES.RESET_PASSWORD}?token=${encodeURIComponent(result.resetToken)}`,
-            { replace: true },
-          );
+          navigate(ROUTES.RESET_PASSWORD, {
+            replace: true,
+            state: { resetToken: result.resetToken },
+          });
           return;
         }
 
-        navigate(ROUTES.LOGIN, {
-          replace: true,
-          state: { verified: true },
-        });
+        navigate(ROUTES.HOME, { replace: true });
       } catch {
         // Error state is handled by authSlice
       }

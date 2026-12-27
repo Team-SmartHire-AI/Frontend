@@ -64,6 +64,7 @@ export interface VerifyOtpPayload {
 
 export interface VerifyOtpResponseData {
   user: AuthUser;
+  accessToken?: string;
   resetToken?: string;
 }
 
@@ -98,6 +99,7 @@ export interface AuthState {
   accessToken: string | null;
   pendingVerificationEmail: string | null;
   pendingVerificationPurpose: OtpPurpose | null;
+  passwordResetToken: string | null;
   otpResentMessage: string | null;
   forgotPasswordMessage: string | null;
   isAuthenticated: boolean;

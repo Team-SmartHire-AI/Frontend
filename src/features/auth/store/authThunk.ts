@@ -198,13 +198,13 @@ export const forgotPasswordThunk = createAsyncThunk<
 });
 
 export const resetPasswordThunk = createAsyncThunk<
-  string,
+  LoginResponseData,
   ResetPasswordPayload,
   { rejectValue: AuthThunkError }
 >('auth/resetPassword', async (payload, { rejectWithValue }) => {
   try {
     const response = await authService.resetPassword(payload);
-    return response.message;
+    return response.data;
   } catch (error) {
     return rejectWithValue(
       extractThunkError(

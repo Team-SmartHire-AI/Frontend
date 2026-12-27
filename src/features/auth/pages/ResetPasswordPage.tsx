@@ -121,8 +121,8 @@ export const ResetPasswordPage = () => {
                             Create new password
                         </h2>
                         <p className="mt-2 text-sm text-[#6e7787]">
-                            Your new password must be at least {MIN_PASSWORD_LENGTH} characters and
-                            include a letter and a number.
+                            Your new password must be 8 to 20 characters and include at least
+                            1 number and 1 special character.
                         </p>
 
                         {error && (
