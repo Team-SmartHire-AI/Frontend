@@ -2,6 +2,7 @@ import { Controller } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { Alert, Button, Input } from '../../../components/ui';
 import { ROUTES } from '../../../router/routes';
+import { SocialAuthButtons } from '../common';
 import { useRegister } from '../hooks/useRegister';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -257,7 +258,7 @@ export const CandidateRegister = () => {
                                 )}
                             />
 
-                            <div className="border-t border-[#eef0f5] pt-4">
+                            <div className="border-t border-[#eef0f5] pt-4 space-y-4">
                                 <Button
                                     type="submit"
                                     variant="purple"
@@ -267,6 +268,8 @@ export const CandidateRegister = () => {
                                 >
                                     Create account
                                 </Button>
+
+                                <SocialAuthButtons disabled={loading} />
                             </div>
                         </form>
 
