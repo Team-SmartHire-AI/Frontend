@@ -72,14 +72,10 @@ export const authService = {
   },
 
   getOAuthUrl(provider: 'google' | 'github'): string {
-    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').replace(
-      /\/+$/,
-      '',
-    );
     const path =
       provider === 'google'
         ? API_ENDPOINTS.AUTH.GOOGLE
         : API_ENDPOINTS.AUTH.GITHUB;
-    return `${baseUrl}${path}`;
+    return axiosInstance.getUri({ url: path });
   },
 };

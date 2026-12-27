@@ -8,6 +8,8 @@ import { loginThunk } from '../store/authThunk';
 import type { LoginFormValues } from '../types/auth.types';
 
 const OAUTH_ERROR_MESSAGES: Record<string, string> = {
+  google_session:
+    'We could not restore your Google session. Allow cookies and try again.',
   google_failed:
     'Google sign-in failed. If you already registered with email or another provider, please sign in with that method.',
   github_failed:
