@@ -14,6 +14,7 @@ export {
   loginThunk,
   registerThunk,
   logoutThunk,
+  refreshSessionThunk,
   registerRecruiterThunk,
   resendOtpThunk,
   verifyOtpThunk,

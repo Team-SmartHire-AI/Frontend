@@ -7,5 +7,7 @@ export const API_ENDPOINTS = {
         RESEND_OTP: '/auth/resend-otp',
         REFRESH: '/auth/refresh',
         LOGOUT: '/auth/logout',
+        GOOGLE: '/auth/google',
+        GITHUB: '/auth/github',
     },
 } as const;

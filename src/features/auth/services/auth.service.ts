@@ -63,4 +63,23 @@ export const authService = {
   async logout(): Promise<void> {
     await axiosInstance.post(API_ENDPOINTS.AUTH.LOGOUT);
   },
+
+  async refresh(): Promise<ApiResponse<LoginResponseData>> {
+    const response = await axiosInstance.post<ApiResponse<LoginResponseData>>(
+      API_ENDPOINTS.AUTH.REFRESH,
+    );
+    return response.data;
+  },
+
+  getOAuthUrl(provider: 'google' | 'github'): string {
+    const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').replace(
+      /\/+$/,
+      '',
+    );
+    const path =
+      provider === 'google'
+        ? API_ENDPOINTS.AUTH.GOOGLE
+        : API_ENDPOINTS.AUTH.GITHUB;
+    return `${baseUrl}${path}`;
+  },
 };

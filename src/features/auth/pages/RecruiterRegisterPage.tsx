@@ -178,7 +178,7 @@ export const RecruiterRegisterPage = () => {
             <p className="mt-6 text-xs text-[#6e7787]">
               Are you a candidate?{' '}
               <Link
-                to={ROUTES.CANDIDATE_REGISTER}
+                to={ROUTES.REGISTER}
                 className="font-medium text-[#6c5ce7] hover:text-[#5b4bc9] hover:underline"
               >
                 Register here

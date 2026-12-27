@@ -160,3 +160,18 @@ export const logoutThunk = createAsyncThunk<void, void>(
     }
   },
 );
+
+export const refreshSessionThunk = createAsyncThunk<
+  LoginResponseData,
+  void,
+  { rejectValue: string }
+>('auth/refreshSession', async (_, { rejectWithValue }) => {
+  try {
+    const response = await authService.refresh();
+    return response.data;
+  } catch (error) {
+    return rejectWithValue(
+      extractErrorMessage(error, 'Failed to restore session.'),
+    );
+  }
+});

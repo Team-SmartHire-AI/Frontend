@@ -1,7 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Provider } from 'react-redux';
 import { RouterProvider } from 'react-router-dom';
-import { logout, setAccessToken } from '../features/auth';
+import { logout, refreshSessionThunk, setAccessToken } from '../features/auth';
 import { router, ROUTES } from '../router';
 import {
   registerAuthFailureHandler,
@@ -10,7 +10,11 @@ import {
 import { registerAccessTokenProvider } from '../services/api/interceptors/request.interceptor';
 import { store } from '../store';
 
+let bootstrapPromise: Promise<unknown> | null = null;
+
 function App() {
+  const [isBootstrapping, setIsBootstrapping] = useState(true);
+
   useEffect(() => {
     registerAccessTokenProvider(() => store.getState().auth.accessToken);
     registerTokenRefreshedHandler((accessToken) => {
@@ -20,7 +24,30 @@ function App() {
       store.dispatch(logout());
       void router.navigate(ROUTES.LOGIN, { replace: true });
     });
+
+    if (!bootstrapPromise) {
+      bootstrapPromise = store.dispatch(refreshSessionThunk());
+    }
+
+    void bootstrapPromise.finally(() => {
+      setIsBootstrapping(false);
+    });
+
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        void store.dispatch(refreshSessionThunk());
+      }
+    };
+
+    window.addEventListener('pageshow', handlePageShow);
+    return () => {
+      window.removeEventListener('pageshow', handlePageShow);
+    };
   }, []);
+
+  if (isBootstrapping) {
+    return null;
+  }
 
   return (
     <Provider store={store}>

@@ -4,6 +4,7 @@ import {
   loginThunk,
   registerThunk,
   logoutThunk,
+  refreshSessionThunk,
   registerRecruiterThunk,
   resendOtpThunk,
   verifyOtpThunk,
@@ -127,6 +128,19 @@ const authSlice = createSlice({
         state.error =
           action.payload ??
           'We could not create your account. Please try again.';
+      })
+      .addCase(refreshSessionThunk.fulfilled, (state, action) => {
+        state.user = action.payload.user;
+        state.accessToken = action.payload.accessToken;
+        state.isAuthenticated = true;
+        state.loading = false;
+        state.error = null;
+      })
+      .addCase(refreshSessionThunk.rejected, (state) => {
+        state.user = null;
+        state.accessToken = null;
+        state.isAuthenticated = false;
+        state.loading = false;
       });
   },
 });

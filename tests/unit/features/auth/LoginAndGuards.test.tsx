@@ -1,7 +1,12 @@
 import { Provider } from 'react-redux';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LoginPage, setAccessToken } from '../../../../src/features/auth';
+import {
+  CandidateRegister,
+  LoginPage,
+  refreshSessionThunk,
+  setAccessToken,
+} from '../../../../src/features/auth';
 import { authService } from '../../../../src/features/auth/services/auth.service';
 import { verifyOtpThunk } from '../../../../src/features/auth/store/authThunk';
 import { ProtectedRoute } from '../../../../src/router/AuthGuards';
@@ -139,5 +144,95 @@ describe('AuthGuards and LoginPage', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText('Protected Home')).not.toBeInTheDocument();
     expect(memoryRouter.state.location.pathname).toBe(ROUTES.LOGIN);
+  });
+
+  it('displays OAuth failure alert from query params on LoginPage and clears it on dismiss', async () => {
+    const user = userEvent.setup();
+    const testStore = createTestStore();
+    const memoryRouter = createMemoryRouter(
+      [{ path: ROUTES.LOGIN, element: <LoginPage /> }],
+      { initialEntries: [`${ROUTES.LOGIN}?error=github_failed`] },
+    );
+
+    render(
+      <Provider store={testStore}>
+        <RouterProvider router={memoryRouter} />
+      </Provider>,
+    );
+
+    expect(
+      await screen.findByText(
+        'GitHub sign-in failed. Please try again or use another sign-in method.',
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /dismiss/i }));
+    expect(
+      screen.queryByText(
+        'GitHub sign-in failed. Please try again or use another sign-in method.',
+      ),
+    ).not.toBeInTheDocument();
+  });
+
+  it('renders Google and GitHub buttons on both LoginPage and CandidateRegister', () => {
+    const loginStore = createTestStore();
+    const loginRouter = createMemoryRouter(
+      [{ path: ROUTES.LOGIN, element: <LoginPage /> }],
+      { initialEntries: [ROUTES.LOGIN] },
+    );
+    const { unmount } = render(
+      <Provider store={loginStore}>
+        <RouterProvider router={loginRouter} />
+      </Provider>,
+    );
+    expect(screen.getByRole('button', { name: 'Google' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'GitHub' })).toBeInTheDocument();
+    unmount();
+
+    const regStore = createTestStore();
+    const regRouter = createMemoryRouter(
+      [
+        { path: ROUTES.REGISTER, element: <CandidateRegister /> },
+        { path: ROUTES.LOGIN, element: <div>Login Page</div> },
+        { path: ROUTES.RECRUITER_REGISTER, element: <div>Recruiter</div> },
+      ],
+      { initialEntries: [ROUTES.REGISTER] },
+    );
+    render(
+      <Provider store={regStore}>
+        <RouterProvider router={regRouter} />
+      </Provider>,
+    );
+    expect(screen.getByRole('button', { name: 'Google' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'GitHub' })).toBeInTheDocument();
+  });
+
+  it('hydrates auth session via refreshSessionThunk without setting error on failure', async () => {
+    const testStore = createTestStore();
+    vi.spyOn(authService, 'refresh').mockResolvedValueOnce({
+      success: true,
+      message: 'Refreshed',
+      data: {
+        accessToken: 'fresh-token',
+        user: {
+          id: 'gh-1',
+          name: 'Octo Cat',
+          email: 'octo@example.com',
+          role: 'CANDIDATE',
+          status: 'ACTIVE',
+        },
+      },
+    });
+
+    await testStore.dispatch(refreshSessionThunk());
+    expect(testStore.getState().auth.isAuthenticated).toBe(true);
+    expect(testStore.getState().auth.accessToken).toBe('fresh-token');
+    expect(testStore.getState().auth.user?.email).toBe('octo@example.com');
+
+    vi.spyOn(authService, 'refresh').mockRejectedValueOnce(new Error('401'));
+    await testStore.dispatch(refreshSessionThunk());
+    expect(testStore.getState().auth.isAuthenticated).toBe(false);
+    expect(testStore.getState().auth.accessToken).toBeNull();
+    expect(testStore.getState().auth.error).toBeNull();
   });
 });

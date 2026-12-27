@@ -26,6 +26,8 @@ const AUTH_ENDPOINTS_SKIP_REFRESH: readonly string[] = [
   API_ENDPOINTS.AUTH.RESEND_OTP,
   API_ENDPOINTS.AUTH.REFRESH,
   API_ENDPOINTS.AUTH.LOGOUT,
+  API_ENDPOINTS.AUTH.GOOGLE,
+  API_ENDPOINTS.AUTH.GITHUB,
 ];
 
 const shouldSkipAuthRefresh = (config?: RetryableAxiosRequestConfig): boolean => {

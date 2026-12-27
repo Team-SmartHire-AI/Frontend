@@ -44,7 +44,11 @@ export const router = createBrowserRouter([
   },
   {
     path: ROUTES.REGISTER,
-    element: <CandidateRegister />,
+    element: (
+      <GuestOnlyRoute>
+        <CandidateRegister />
+      </GuestOnlyRoute>
+    ),
   },
 
   // Add feature, auth, or protected layout routes here
