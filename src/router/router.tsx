@@ -7,9 +7,13 @@ import {
 } from '../features/auth';
 import { HomePage } from '../pages/HomePage';
 import { GuestOnlyRoute, ProtectedRoute, VerifyEmailRoute } from './AuthGuards';
+import { AdminLoginPage } from '../features/auth/pages/AdminLoginPage';
+import { AdminDashboard } from '../features/auth/pages/AdminDashboard';
 import { ROUTES } from './routes';
 
 export const router = createBrowserRouter([
+  { path: ROUTES.ADMIN_LOGIN, element: <AdminLoginPage /> },
+  { path: ROUTES.ADMIN_DASHBOARD, element: <AdminDashboard /> },
   {
     path: ROUTES.HOME,
     element: (

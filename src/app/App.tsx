@@ -22,7 +22,9 @@ function App() {
     });
     registerAuthFailureHandler(() => {
       store.dispatch(logout());
-      void router.navigate(ROUTES.LOGIN, { replace: true });
+      const target = window.location.pathname === ROUTES.ADMIN_DASHBOARD
+        ? ROUTES.ADMIN_LOGIN : ROUTES.LOGIN;
+      void router.navigate(target, { replace: true });
     });
 
     if (!bootstrapPromise) {

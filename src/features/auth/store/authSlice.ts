@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import type { AuthState } from '../types/auth.types';
+import type { AuthState, LoginResponseData } from '../types/auth.types';
 import {
   loginThunk,
   registerThunk,
@@ -22,6 +22,13 @@ const authSlice = createSlice({
   name: 'auth',
   initialState,
   reducers: {
+    adminSignedIn(state, { payload }: PayloadAction<LoginResponseData>) {
+      state.user = payload.user;
+      state.accessToken = payload.accessToken;
+      state.isAuthenticated = true;
+      state.error = null;
+      state.loading = false;
+    },
     clearAuthError(state) {
       state.error = null;
     },
@@ -145,5 +152,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { clearAuthError, logout, setAccessToken } = authSlice.actions;
+export const { adminSignedIn, clearAuthError, logout, setAccessToken } = authSlice.actions;
 export default authSlice.reducer;

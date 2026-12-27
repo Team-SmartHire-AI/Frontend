@@ -7,6 +7,8 @@ export function registerAccessTokenProvider(provider: () => string | null,): voi
   accessTokenProvider = provider;
 }
 
+export const currentAccessToken = () => accessTokenProvider?.();
+
 export const requestInterceptor = (
   config: InternalAxiosRequestConfig,
 ): InternalAxiosRequestConfig => {
@@ -14,7 +16,7 @@ export const requestInterceptor = (
   config.withCredentials = true;
 
   // Attach Bearer access token if available in store
-  const accessToken = accessTokenProvider?.();
+  const accessToken = currentAccessToken();
   if (accessToken && !config.headers.has('Authorization')) {
     config.headers.set('Authorization', `Bearer ${accessToken}`);
   }

@@ -1,14 +1,11 @@
-import axios, {
-  type AxiosError,
-  type AxiosInstance,
-  type AxiosResponse,
-} from 'axios';
-import type { ApiErrorResponse, ApiResponse } from '../../../types/api.types';
+import { refreshSession } from '../refresh';
+import { currentAccessToken } from './request.interceptor';
+import axios, { type AxiosError, type AxiosInstance, type AxiosResponse } from 'axios';
+import type { ApiErrorResponse } from '../../../types/api.types';
 import {
   API_ERROR_KINDS,
   API_ERROR_MESSAGES,
   AXIOS_ERROR_CODES,
-  HTTP_HEADERS,
   HTTP_STATUS,
 } from '../constants/axios.constants';
 import { API_ENDPOINTS } from '../endpoints';
@@ -19,6 +16,7 @@ import type {
 } from '../types/axios.types';
 
 const AUTH_ENDPOINTS_SKIP_REFRESH: readonly string[] = [
+  API_ENDPOINTS.ADMIN.LOGIN,
   API_ENDPOINTS.AUTH.LOGIN,
   API_ENDPOINTS.AUTH.REGISTER,
   API_ENDPOINTS.AUTH.RECRUITER_REGISTER,
@@ -118,6 +116,9 @@ export const createResponseErrorInterceptor = (
   axiosInstance: AxiosInstance,
   options: ResponseInterceptorOptions = {},
 ) => {
+  let rotation: Promise<string> | undefined;
+  let lastRotation: { previous: string; next: string } | undefined;
+
   return async (error: unknown): Promise<AxiosResponse> => {
     if (
       axios.isCancel(error) ||
@@ -137,38 +138,32 @@ export const createResponseErrorInterceptor = (
 
     originalRequest._retry = true;
 
-    try {
-      // Use plain axios.post (not axiosInstance) so a 401 from /auth/refresh cannot re-enter this interceptor
-      const refreshResponse = await axios.post<
-        ApiResponse<{ accessToken: string }>
-      >(
-        API_ENDPOINTS.AUTH.REFRESH,
-        undefined,
-        {
-          baseURL: axiosInstance.defaults.baseURL,
-          timeout: axiosInstance.defaults.timeout,
-          withCredentials: true,
-          headers: {
-            [HTTP_HEADERS.CONTENT_TYPE_KEY]: HTTP_HEADERS.APPLICATION_JSON,
-            [HTTP_HEADERS.ACCEPT_KEY]: HTTP_HEADERS.APPLICATION_JSON,
-          },
-        },
-      );
-
-      const newAccessToken = refreshResponse.data?.data?.accessToken;
-      if (!newAccessToken) {
-        throw new Error('Missing access token in refresh response');
-      }
-
-      options.onTokenRefreshed?.(newAccessToken);
-      originalRequest.headers.set('Authorization', `Bearer ${newAccessToken}`);
-
-      return axiosInstance(originalRequest);
-    } catch (refreshError) {
-      const normalizedRefreshError = normalizeAxiosError(refreshError);
-      options.onAuthFailure?.();
-      return Promise.reject(normalizedRefreshError);
+    const sent = originalRequest.headers.get('Authorization');
+    const current = currentAccessToken();
+    let token: string;
+    if (current && sent === lastRotation?.previous && current === lastRotation?.next) {
+      // The old request finished after another request had already rotated the cookie.
+      token = current;
+    } else {
+      if (sent && sent !== 'Bearer ' + current) throw normalizeAxiosError(error);
+      rotation ??= refreshSession(axiosInstance)
+        .then(({ data }) => {
+          if (currentAccessToken() !== current) throw new Error('Session changed');
+          lastRotation = { previous: 'Bearer ' + current, next: data.accessToken };
+          options.onTokenRefreshed?.(data.accessToken);
+          return data.accessToken;
+        })
+        .catch((failure) => {
+          if (currentAccessToken() === current) options.onAuthFailure?.();
+          throw failure;
+        })
+        .finally(() => {
+          rotation = undefined;
+        });
+      token = await rotation;
     }
+    originalRequest.headers.set('Authorization', 'Bearer ' + token);
+    return axiosInstance(originalRequest);
   };
 };
 

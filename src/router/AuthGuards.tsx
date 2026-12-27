@@ -8,13 +8,14 @@ interface GuardProps {
 }
 
 export const ProtectedRoute = ({ children }: GuardProps) => {
-  const { isAuthenticated, accessToken } = useAppSelector((state) => state.auth);
+  const { isAuthenticated, accessToken, user } = useAppSelector((state) => state.auth);
   const hasSession = isAuthenticated && Boolean(accessToken);
 
   if (!hasSession) {
     return <Navigate to={ROUTES.LOGIN} replace />;
   }
 
+  if (user?.role === 'ADMIN' && user.status === 'ACTIVE') return <Navigate to={ROUTES.ADMIN_DASHBOARD} replace />;
   return <>{children}</>;
 };
 
