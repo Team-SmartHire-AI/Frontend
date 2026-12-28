@@ -1,4 +1,5 @@
 import { createBrowserRouter } from 'react-router-dom';
+import { AdminProfilePage } from '../features/admin';
 import {
   CandidateRegister,
   ForgotPasswordPage,
@@ -8,9 +9,11 @@ import {
   ResetPasswordPage,
   VerifyOtpPage,
 } from '../features/auth';
+import { AdminLayout } from '../layouts';
 import { HomePage } from '../pages/HomePage';
 import { AdminLoginPage } from '../features/auth/pages/AdminLoginPage';
 import { AdminDashboard } from '../features/auth/pages/AdminDashboard';
+import { AdminRouteGuard } from './AdminRouteGuard';
 import {
   GuestOnlyRoute,
   ProtectedRoute,
@@ -22,6 +25,17 @@ import { ROUTES } from './routes';
 export const router = createBrowserRouter([
   { path: ROUTES.ADMIN_LOGIN, element: <AdminLoginPage /> },
   { path: ROUTES.ADMIN_DASHBOARD, element: <AdminDashboard /> },
+  {
+    element: <AdminRouteGuard />,
+    children: [
+      {
+        element: <AdminLayout />,
+        children: [
+          { path: ROUTES.ADMIN_PROFILE, element: <AdminProfilePage /> },
+        ],
+      },
+    ],
+  },
   {
     path: ROUTES.HOME,
     element: (
