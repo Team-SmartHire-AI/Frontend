@@ -7,10 +7,12 @@ import type {
 } from '../types/adminProfile.types';
 
 export const adminProfileService = {
-  async getProfile(): Promise<ApiResponse<{ profile: AdminProfile }>> {
+  async getProfile(
+    signal?: AbortSignal,
+  ): Promise<ApiResponse<{ profile: AdminProfile }>> {
     const response = await axiosInstance.get<
       ApiResponse<{ profile: AdminProfile }>
-    >(API_ENDPOINTS.ADMIN.PROFILE);
+    >(API_ENDPOINTS.ADMIN.PROFILE, { signal });
     return response.data;
   },
 

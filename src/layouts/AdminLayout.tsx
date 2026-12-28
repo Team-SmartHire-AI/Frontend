@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
-import { resetAdminProfile } from '../features/admin';
 import { logoutThunk } from '../features/auth';
 import { ROUTES } from '../router/routes';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
@@ -21,7 +20,6 @@ export const AdminLayout = () => {
     setSigningOut(true);
     try {
       await dispatch(logoutThunk());
-      dispatch(resetAdminProfile());
       navigate(ROUTES.ADMIN_LOGIN, { replace: true });
     } finally {
       setSigningOut(false);

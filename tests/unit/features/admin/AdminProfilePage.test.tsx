@@ -5,7 +5,8 @@ import {
   AdminProfilePage,
   adminProfileService,
 } from '../../../../src/features/admin';
-import { setAccessToken } from '../../../../src/features/auth';
+import { logout, setAccessToken } from '../../../../src/features/auth';
+import { adminSignedIn } from '../../../../src/features/auth/store/authSlice';
 import { loginThunk } from '../../../../src/features/auth/store/authThunk';
 import { AdminLayout } from '../../../../src/layouts';
 import { AdminRouteGuard } from '../../../../src/router/AdminRouteGuard';
@@ -193,5 +194,117 @@ describe('AdminRouteGuard and AdminProfilePage', () => {
     expect(
       await screen.findByText('Admin name must be at least 2 characters'),
     ).toBeInTheDocument();
+  });
+
+  it('redirects to /admin/login and clears profile when server denies access (403)', async () => {
+    const store = createTestStore();
+    seedAuthenticatedUser(store, 'ADMIN');
+
+    const deniedError: NormalizedApiError = {
+      kind: API_ERROR_KINDS.HTTP,
+      message: 'Active administrator access required',
+      status: 403,
+      isCancelled: false,
+      originalError: new Error('Forbidden'),
+    };
+    vi.spyOn(adminProfileService, 'getProfile').mockRejectedValueOnce(
+      deniedError,
+    );
+
+    renderAdminProfileRoute(store);
+
+    expect(await screen.findByText('Admin Login Page')).toBeInTheDocument();
+    expect(store.getState().auth.isAuthenticated).toBe(false);
+    expect(store.getState().adminProfile.profile).toBeNull();
+    expect(store.getState().adminProfile.verified).toBe(false);
+  });
+
+  it('keeps session and shows retry UI without exposing profile on temporary network outage', async () => {
+    const user = userEvent.setup();
+    const store = createTestStore();
+    seedAuthenticatedUser(store, 'ADMIN');
+
+    const networkError: NormalizedApiError = {
+      kind: API_ERROR_KINDS.NETWORK,
+      message: 'Network error',
+      isCancelled: false,
+      originalError: new Error('Network'),
+    };
+    const getSpy = vi
+      .spyOn(adminProfileService, 'getProfile')
+      .mockRejectedValueOnce(networkError)
+      .mockResolvedValueOnce({
+        success: true,
+        message: 'Retrieved',
+        data: {
+          profile: {
+            id: 'user-1',
+            name: 'Super Admin',
+            email: 'admin@smarthire.ai',
+            role: 'ADMIN',
+            status: 'ACTIVE',
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-02T00:00:00.000Z',
+          },
+        },
+      });
+
+    renderAdminProfileRoute(store);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Network error');
+    expect(
+      screen.queryByRole('heading', { name: 'Admin Profile' }),
+    ).not.toBeInTheDocument();
+    expect(store.getState().auth.isAuthenticated).toBe(true);
+
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Admin Profile' }),
+    ).toBeInTheDocument();
+    expect(getSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('clears admin profile centrally on logout or account switch', async () => {
+    const store = createTestStore();
+    seedAuthenticatedUser(store, 'ADMIN');
+
+    vi.spyOn(adminProfileService, 'getProfile').mockResolvedValueOnce({
+      success: true,
+      message: 'Retrieved',
+      data: {
+        profile: {
+          id: 'user-1',
+          name: 'Admin One',
+          email: 'admin1@smarthire.ai',
+          role: 'ADMIN',
+          status: 'ACTIVE',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-02T00:00:00.000Z',
+        },
+      },
+    });
+
+    renderAdminProfileRoute(store);
+    await screen.findByRole('heading', { name: 'Admin Profile' });
+    expect(store.getState().adminProfile.profile?.name).toBe('Admin One');
+
+    store.dispatch(logout());
+    expect(store.getState().adminProfile.profile).toBeNull();
+    expect(store.getState().adminProfile.verified).toBe(false);
+
+    store.dispatch(
+      adminSignedIn({
+        accessToken: 'other-admin-token',
+        user: {
+          id: 'admin-2',
+          name: 'Admin Two',
+          email: 'admin2@smarthire.ai',
+          role: 'ADMIN',
+          status: 'ACTIVE',
+        },
+      }),
+    );
+    expect(store.getState().adminProfile.profile).toBeNull();
   });
 });

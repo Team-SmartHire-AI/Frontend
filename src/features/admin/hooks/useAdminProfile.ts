@@ -7,7 +7,6 @@ import { logoutThunk } from '../../auth';
 import {
   clearAdminProfileError,
   clearAdminProfileSuccess,
-  resetAdminProfile,
 } from '../store/adminProfileSlice';
 import {
   fetchAdminProfileThunk,
@@ -18,15 +17,21 @@ import type { AdminProfileFormValues } from '../types/adminProfile.types';
 export const useAdminProfile = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
-  const { profile, loading, updating, error, successMessage } = useAppSelector(
-    (state) => state.adminProfile,
-  );
+  const {
+    profile,
+    verified,
+    unavailable,
+    loading,
+    updating,
+    error,
+    successMessage,
+  } = useAppSelector((state) => state.adminProfile);
   const { user: authUser } = useAppSelector((state) => state.auth);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
 
   const form = useForm<AdminProfileFormValues>({
     defaultValues: {
-      name: profile?.name ?? authUser?.name ?? '',
+      name: profile?.name ?? '',
     },
     mode: 'onBlur',
   });
@@ -34,7 +39,10 @@ export const useAdminProfile = () => {
   const { reset, handleSubmit, control } = form;
 
   useEffect(() => {
-    void dispatch(fetchAdminProfileThunk());
+    const promise = dispatch(fetchAdminProfileThunk());
+    return () => {
+      promise.abort();
+    };
   }, [dispatch]);
 
   useEffect(() => {
@@ -42,6 +50,10 @@ export const useAdminProfile = () => {
       reset({ name: profile.name });
     }
   }, [profile, reset]);
+
+  const retryFetch = useCallback(() => {
+    void dispatch(fetchAdminProfileThunk());
+  }, [dispatch]);
 
   const onSubmit = useCallback(
     async (values: AdminProfileFormValues) => {
@@ -78,7 +90,6 @@ export const useAdminProfile = () => {
   const handleResetPassword = useCallback(async () => {
     const email = profile?.email ?? authUser?.email ?? '';
     await dispatch(logoutThunk());
-    dispatch(resetAdminProfile());
     navigate(ROUTES.FORGOT_PASSWORD, {
       state: { email },
       replace: true,
@@ -95,6 +106,8 @@ export const useAdminProfile = () => {
 
   return {
     profile,
+    verified,
+    unavailable,
     loading,
     updating,
     error,
@@ -104,6 +117,7 @@ export const useAdminProfile = () => {
     handleProfileSubmit,
     handleAvatarChange,
     handleResetPassword,
+    retryFetch,
     clearError,
     clearSuccess,
   };

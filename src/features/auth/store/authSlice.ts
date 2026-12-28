@@ -167,12 +167,12 @@ const authSlice = createSlice({
         state.error =
           action.payload?.message ?? 'Unable to resend verification code. Please try again.';
       })
-      .addCase(resetPasswordThunk.fulfilled, (state, action) => {
+      .addCase(resetPasswordThunk.fulfilled, (state) => {
         state.sessionGeneration++;
         state.loading = false;
-        state.user = action.payload.user;
-        state.accessToken = action.payload.accessToken;
-        state.isAuthenticated = true;
+        state.user = null;
+        state.accessToken = null;
+        state.isAuthenticated = false;
         state.pendingVerificationEmail = null;
         state.otpResentMessage = null;
         state.error = null;

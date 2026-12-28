@@ -1,12 +1,19 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import { isAxiosError } from 'axios';
+import { isAccessDenied } from '../../../services/api/refresh';
 import type { NormalizedApiError } from '../../../services/api/types/axios.types';
 import type { ApiErrorResponse } from '../../../types/api.types';
+import { logout } from '../../auth/store/authSlice';
 import { adminProfileService } from '../services/adminProfile.service';
 import type {
   AdminProfile,
   UpdateAdminProfilePayload,
 } from '../types/adminProfile.types';
+
+export interface AdminProfileThunkError {
+  message: string;
+  kind: 'denied' | 'unavailable';
+}
 
 function isNormalizedApiError(error: unknown): error is NormalizedApiError {
   if (typeof error !== 'object' || error === null) {
@@ -54,35 +61,54 @@ function extractErrorMessage(error: unknown, fallbackMessage: string): string {
     );
   }
 
-  return 'An unexpected error occurred. Please try again.';
+  return fallbackMessage;
 }
 
 export const fetchAdminProfileThunk = createAsyncThunk<
   AdminProfile,
   void,
-  { rejectValue: string }
->('adminProfile/fetch', async (_, { rejectWithValue }) => {
+  { rejectValue: AdminProfileThunkError }
+>('adminProfile/fetch', async (_, { dispatch, rejectWithValue, signal }) => {
   try {
-    const response = await adminProfileService.getProfile();
+    const response = await adminProfileService.getProfile(signal);
     return response.data.profile;
   } catch (error) {
-    return rejectWithValue(
-      extractErrorMessage(error, 'Failed to load admin profile.'),
-    );
+    if (isAccessDenied(error)) {
+      dispatch(logout());
+      return rejectWithValue({
+        message: extractErrorMessage(error, 'Administrator access denied.'),
+        kind: 'denied',
+      });
+    }
+    return rejectWithValue({
+      message: extractErrorMessage(
+        error,
+        'Unable to verify administrator access. Check your connection and try again.',
+      ),
+      kind: 'unavailable',
+    });
   }
 });
 
 export const updateAdminProfileThunk = createAsyncThunk<
   AdminProfile,
   UpdateAdminProfilePayload,
-  { rejectValue: string }
->('adminProfile/update', async (payload, { rejectWithValue }) => {
+  { rejectValue: AdminProfileThunkError }
+>('adminProfile/update', async (payload, { dispatch, rejectWithValue }) => {
   try {
     const response = await adminProfileService.updateProfile(payload);
     return response.data.profile;
   } catch (error) {
-    return rejectWithValue(
-      extractErrorMessage(error, 'Failed to update admin profile.'),
-    );
+    if (isAccessDenied(error)) {
+      dispatch(logout());
+      return rejectWithValue({
+        message: extractErrorMessage(error, 'Administrator access denied.'),
+        kind: 'denied',
+      });
+    }
+    return rejectWithValue({
+      message: extractErrorMessage(error, 'Failed to update admin profile.'),
+      kind: 'unavailable',
+    });
   }
 });

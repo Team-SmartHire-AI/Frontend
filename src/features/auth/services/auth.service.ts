@@ -76,8 +76,8 @@ export const authService = {
 
   async resetPassword(
     payload: ResetPasswordPayload,
-  ): Promise<ApiResponse<LoginResponseData>> {
-    const response = await axiosInstance.post<ApiResponse<LoginResponseData>>(
+  ): Promise<ApiResponse<null>> {
+    const response = await axiosInstance.post<ApiResponse<null>>(
       API_ENDPOINTS.AUTH.RESET_PASSWORD,
       payload,
     );

@@ -222,13 +222,12 @@ export const forgotPasswordThunk = createAsyncThunk<
 });
 
 export const resetPasswordThunk = createAsyncThunk<
-  LoginResponseData,
+  void,
   ResetPasswordPayload,
   { rejectValue: AuthThunkError }
 >('auth/resetPassword', async (payload, { rejectWithValue }) => {
   try {
-    const response = await authService.resetPassword(payload);
-    return response.data;
+    await authService.resetPassword(payload);
   } catch (error) {
     return rejectWithValue(
       extractThunkError(

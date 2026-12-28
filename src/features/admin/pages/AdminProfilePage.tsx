@@ -23,6 +23,8 @@ function formatDate(dateIso?: string): string {
 export const AdminProfilePage = () => {
   const {
     profile,
+    verified,
+    unavailable,
     loading,
     updating,
     error,
@@ -32,19 +34,44 @@ export const AdminProfilePage = () => {
     handleProfileSubmit,
     handleAvatarChange,
     handleResetPassword,
+    retryFetch,
     clearError,
     clearSuccess,
   } = useAdminProfile();
 
-  if (loading && !profile) {
+  if (unavailable) {
     return (
-      <div className="rounded-2xl border border-[#e6eaf3] bg-[#ffffff] p-8 text-sm text-[#64748b]">
-        Loading administrator profile…
+      <div className="rounded-2xl border border-[#e6eaf3] bg-[#ffffff] p-8">
+        <p role="alert" className="text-sm font-medium text-[#101b35]">
+          {error ??
+            'Unable to verify administrator access. Check your connection and try again.'}
+        </p>
+        <div className="mt-4">
+          <Button
+            type="button"
+            variant="purple"
+            size="md"
+            onClick={retryFetch}
+          >
+            Retry
+          </Button>
+        </div>
       </div>
     );
   }
 
-  const displayName = profile?.name ?? 'Super Admin';
+  if (loading || !verified || !profile) {
+    return (
+      <div
+        role="status"
+        className="rounded-2xl border border-[#e6eaf3] bg-[#ffffff] p-8 text-sm text-[#64748b]"
+      >
+        Verifying administrator access…
+      </div>
+    );
+  }
+
+  const displayName = profile.name;
   const initials = getInitials(displayName);
 
   return (

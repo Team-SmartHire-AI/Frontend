@@ -18,6 +18,8 @@ export interface AdminProfileFormValues {
 
 export interface AdminProfileState {
   profile: AdminProfile | null;
+  verified: boolean;
+  unavailable: boolean;
   loading: boolean;
   updating: boolean;
   error: string | null;

@@ -54,7 +54,7 @@ export const useResetPassword = () => {
           }),
         ).unwrap();
 
-        navigate(ROUTES.HOME, { replace: true });
+        navigate(ROUTES.LOGIN, { replace: true });
       } catch {
         // Rejection state is managed by passwordRecoverySlice
       }

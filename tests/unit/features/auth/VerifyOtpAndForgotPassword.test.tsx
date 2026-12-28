@@ -212,7 +212,7 @@ describe('Register, Verify OTP, Forgot Password & Reset Password Flows', () => {
     expect(memoryRouter.state.location.pathname).toBe(ROUTES.FORGOT_PASSWORD);
   });
 
-  it('completes ForgotPassword -> Verify OTP -> ResetPassword -> Home workflow as authenticated user', async () => {
+  it('completes ForgotPassword -> Verify OTP -> ResetPassword -> Login workflow without authenticating', async () => {
     const user = userEvent.setup();
     const forgotSpy = vi
       .spyOn(authService, 'forgotPassword')
@@ -239,28 +239,13 @@ describe('Register, Verify OTP, Forgot Password & Reset Password Flows', () => {
       .mockResolvedValueOnce({
         success: true,
         message: 'Password has been reset successfully',
-        data: {
-          user: {
-            id: 'user-1',
-            name: 'Jane Doe',
-            email: 'jane@example.com',
-            status: 'ACTIVE',
-          },
-          accessToken: 'jwt-reset-access-token',
-        },
+        data: null,
       });
 
     const store = configureStore({ reducer: rootReducer });
     const memoryRouter = createMemoryRouter(
       [
-        {
-          path: ROUTES.HOME,
-          element: (
-            <ProtectedRoute>
-              <div>Home Page</div>
-            </ProtectedRoute>
-          ),
-        },
+        { path: ROUTES.LOGIN, element: <div>Login Page</div> },
         { path: ROUTES.FORGOT_PASSWORD, element: <ForgotPasswordPage /> },
         { path: ROUTES.VERIFY_OTP, element: <VerifyOtpPage /> },
         {
@@ -329,10 +314,10 @@ describe('Register, Verify OTP, Forgot Password & Reset Password Flows', () => {
       });
     });
 
-    expect(await screen.findByText('Home Page')).toBeInTheDocument();
-    expect(memoryRouter.state.location.pathname).toBe(ROUTES.HOME);
-    expect(store.getState().auth.isAuthenticated).toBe(true);
-    expect(store.getState().auth.accessToken).toBe('jwt-reset-access-token');
+    expect(await screen.findByText('Login Page')).toBeInTheDocument();
+    expect(memoryRouter.state.location.pathname).toBe(ROUTES.LOGIN);
+    expect(store.getState().auth.isAuthenticated).toBe(false);
+    expect(store.getState().auth.accessToken).toBeNull();
     expect(store.getState().passwordRecovery.resetToken).toBeNull();
     expect(store.getState().passwordRecovery.email).toBeNull();
   }, 15_000);
