@@ -234,7 +234,10 @@ describe('AuthGuards and LoginPage', () => {
     expect(testStore.getState().auth.accessToken).toBe('fresh-token');
     expect(testStore.getState().auth.user?.email).toBe('octo@example.com');
 
-    vi.spyOn(authService, 'refresh').mockRejectedValueOnce(new Error('401'));
+    vi.spyOn(authService, 'refresh').mockRejectedValueOnce({status:503});
+    await testStore.dispatch(refreshSessionThunk());
+    expect(testStore.getState().auth.accessToken).toBe('fresh-token');
+    vi.spyOn(authService, 'refresh').mockRejectedValueOnce({status:401});
     await testStore.dispatch(refreshSessionThunk());
     expect(testStore.getState().auth.isAuthenticated).toBe(false);
     expect(testStore.getState().auth.accessToken).toBeNull();

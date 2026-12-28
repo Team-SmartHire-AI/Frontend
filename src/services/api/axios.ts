@@ -1,3 +1,4 @@
+import type { LoginResponseData } from '../../features/auth/types/auth.types';
 import axios from 'axios';
 import { AXIOS_CONFIG, HTTP_HEADERS } from './constants/axios.constants';
 import {
@@ -7,14 +8,14 @@ import {
 import { setupResponseInterceptor } from './interceptors/response.interceptor';
 
 let authFailureHandler: (() => void) | null = null;
-let tokenRefreshedHandler: ((accessToken: string) => void) | null = null;
+let tokenRefreshedHandler: ((session: LoginResponseData) => void) | null = null;
 
 export function registerAuthFailureHandler(handler: () => void): void {
     authFailureHandler = handler;
 }
 
 export function registerTokenRefreshedHandler(
-    handler: (accessToken: string) => void,
+    handler: (session: LoginResponseData) => void,
 ): void {
     tokenRefreshedHandler = handler;
 }
@@ -37,8 +38,8 @@ setupResponseInterceptor(axiosInstance, {
     onAuthFailure: () => {
         authFailureHandler?.();
     },
-    onTokenRefreshed: (accessToken: string) => {
-        tokenRefreshedHandler?.(accessToken);
+    onTokenRefreshed: (session) => {
+        tokenRefreshedHandler?.(session);
     },
 });
 

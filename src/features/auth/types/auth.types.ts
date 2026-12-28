@@ -95,6 +95,7 @@ export interface AuthThunkError {
 }
 
 export interface AuthState {
+  sessionGeneration: number;
   user: AuthUser | null;
   accessToken: string | null;
   pendingVerificationEmail: string | null;

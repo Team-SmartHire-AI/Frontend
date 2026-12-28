@@ -1,3 +1,4 @@
+import { refreshSession } from '../../../services/api/refresh';
 import axiosInstance from '../../../services/api/axios';
 import { API_ENDPOINTS } from '../../../services/api/endpoints';
 import type { ApiResponse } from '../../../types/api.types';
@@ -88,10 +89,7 @@ export const authService = {
   },
 
   async refresh(): Promise<ApiResponse<LoginResponseData>> {
-    const response = await axiosInstance.post<ApiResponse<LoginResponseData>>(
-      API_ENDPOINTS.AUTH.REFRESH,
-    );
-    return response.data;
+    return refreshSession(axiosInstance);
   },
 
   async checkIdentityHealth(): Promise<ApiResponse<IdentityHealthData>> {

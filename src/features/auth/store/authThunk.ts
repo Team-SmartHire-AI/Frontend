@@ -1,3 +1,5 @@
+import { isAccessDenied } from '../../../services/api/refresh';
+import type { RootState } from '../../../store';
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import { isAxiosError } from 'axios';
 import { isNormalizedApiError } from '../../../services/api/interceptors/response.interceptor';
@@ -251,14 +253,18 @@ export const logoutThunk = createAsyncThunk<void, void>(
 export const refreshSessionThunk = createAsyncThunk<
   LoginResponseData,
   void,
-  { rejectValue: AuthThunkError }
->('auth/refreshSession', async (_, { rejectWithValue }) => {
+  { state: RootState; rejectValue: 'denied' | 'unavailable' }
+>('auth/refreshSession', async (_, { rejectWithValue, getState }) => {
+  const before = getState().auth;
+  const unchanged = () => {
+    const current = getState().auth;
+    return current.sessionGeneration === before.sessionGeneration && current.accessToken === before.accessToken;
+  };
   try {
     const response = await authService.refresh();
+    if (!unchanged()) return rejectWithValue('unavailable');
     return response.data;
   } catch (error) {
-    return rejectWithValue(
-      extractThunkError(error, 'Failed to restore session.'),
-    );
+    return rejectWithValue(unchanged() && isAccessDenied(error) ? 'denied' : 'unavailable');
   }
 });

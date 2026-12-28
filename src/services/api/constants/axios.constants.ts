@@ -9,7 +9,10 @@ export const HTTP_HEADERS = {
 } as const;
 
 export const HTTP_STATUS = {
+  BAD_REQUEST: 400,
   UNAUTHORIZED: 401,
+  FORBIDDEN: 403,
+  TOO_MANY_REQUESTS: 429,
 } as const;
 
 export const AXIOS_ERROR_CODES = {

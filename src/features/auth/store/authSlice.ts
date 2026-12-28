@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import type { AuthState } from '../types/auth.types';
+import type { AuthState, LoginResponseData } from '../types/auth.types';
 import {
   loginThunk,
   logoutThunk,
@@ -12,6 +12,7 @@ import {
 } from './authThunk';
 
 const initialState: AuthState = {
+  sessionGeneration: 0,
   user: null,
   accessToken: null,
   pendingVerificationEmail: null,
@@ -21,16 +22,29 @@ const initialState: AuthState = {
   error: null,
 };
 
-function isEmailVerificationOtp(action: {
-  meta?: { arg?: { purpose?: string } };
-}): boolean {
+function isEmailVerificationOtp(action: { meta?: { arg?: { purpose?: string } } }): boolean {
   return (action.meta?.arg?.purpose ?? 'EMAIL_VERIFICATION') === 'EMAIL_VERIFICATION';
+}
+
+function applySession(state: AuthState, payload: LoginResponseData) {
+  state.user = payload.user;
+  state.accessToken = payload.accessToken;
+  state.isAuthenticated = true;
+  state.error = null;
+  state.loading = false;
 }
 
 const authSlice = createSlice({
   name: 'auth',
   initialState,
   reducers: {
+    adminSignedIn(state, { payload }: PayloadAction<LoginResponseData>) {
+      state.sessionGeneration++;
+      applySession(state, payload);
+    },
+    sessionRestored(state, { payload }: PayloadAction<LoginResponseData>) {
+      applySession(state, payload);
+    },
     clearAuthError(state) {
       state.error = null;
     },
@@ -41,10 +55,12 @@ const authSlice = createSlice({
       state.pendingVerificationEmail = null;
     },
     setAccessToken(state, action: PayloadAction<string>) {
+      if (!state.isAuthenticated) state.sessionGeneration++;
       state.accessToken = action.payload;
       state.isAuthenticated = true;
     },
     logout(state) {
+      state.sessionGeneration++;
       state.user = null;
       state.accessToken = null;
       state.pendingVerificationEmail = null;
@@ -60,6 +76,7 @@ const authSlice = createSlice({
         state.error = null;
       })
       .addCase(loginThunk.fulfilled, (state, action) => {
+        state.sessionGeneration++;
         state.loading = false;
         state.user = action.payload.user;
         state.accessToken = action.payload.accessToken;
@@ -69,8 +86,7 @@ const authSlice = createSlice({
       })
       .addCase(loginThunk.rejected, (state, action) => {
         state.loading = false;
-        state.error =
-          action.payload?.message ?? 'Failed to sign in. Please try again.';
+        state.error = action.payload?.message ?? 'Failed to sign in. Please try again.';
       })
       .addCase(registerRecruiterThunk.pending, (state) => {
         state.loading = true;
@@ -87,8 +103,7 @@ const authSlice = createSlice({
       .addCase(registerRecruiterThunk.rejected, (state, action) => {
         state.loading = false;
         state.error =
-          action.payload?.message ??
-          'Failed to create company account. Please try again.';
+          action.payload?.message ?? 'Failed to create company account. Please try again.';
       })
       .addCase(registerThunk.pending, (state) => {
         state.loading = true;
@@ -103,8 +118,7 @@ const authSlice = createSlice({
       .addCase(registerThunk.rejected, (state, action) => {
         state.loading = false;
         state.error =
-          action.payload?.message ??
-          'We could not create your account. Please try again.';
+          action.payload?.message ?? 'We could not create your account. Please try again.';
       })
       .addCase(verifyOtpThunk.pending, (state, action) => {
         if (!isEmailVerificationOtp(action)) return;
@@ -120,6 +134,7 @@ const authSlice = createSlice({
         state.error = null;
 
         if (action.payload.accessToken) {
+          state.sessionGeneration++;
           state.user = action.payload.user;
           state.accessToken = action.payload.accessToken;
           state.isAuthenticated = true;
@@ -132,8 +147,7 @@ const authSlice = createSlice({
         if (!isEmailVerificationOtp(action)) return;
         state.loading = false;
         state.error =
-          action.payload?.message ??
-          'Invalid or expired verification code. Please try again.';
+          action.payload?.message ?? 'Invalid or expired verification code. Please try again.';
       })
       .addCase(resendOtpThunk.pending, (state, action) => {
         if (!isEmailVerificationOtp(action)) return;
@@ -151,10 +165,10 @@ const authSlice = createSlice({
         if (!isEmailVerificationOtp(action)) return;
         state.loading = false;
         state.error =
-          action.payload?.message ??
-          'Unable to resend verification code. Please try again.';
+          action.payload?.message ?? 'Unable to resend verification code. Please try again.';
       })
       .addCase(resetPasswordThunk.fulfilled, (state, action) => {
+        state.sessionGeneration++;
         state.loading = false;
         state.user = action.payload.user;
         state.accessToken = action.payload.accessToken;
@@ -167,6 +181,7 @@ const authSlice = createSlice({
         state.loading = true;
       })
       .addCase(logoutThunk.fulfilled, (state) => {
+        state.sessionGeneration++;
         state.user = null;
         state.accessToken = null;
         state.pendingVerificationEmail = null;
@@ -176,6 +191,7 @@ const authSlice = createSlice({
         state.error = null;
       })
       .addCase(logoutThunk.rejected, (state) => {
+        state.sessionGeneration++;
         state.user = null;
         state.accessToken = null;
         state.pendingVerificationEmail = null;
@@ -185,13 +201,16 @@ const authSlice = createSlice({
         state.error = null;
       })
       .addCase(refreshSessionThunk.fulfilled, (state, action) => {
+        if (!state.isAuthenticated) state.sessionGeneration++;
         state.user = action.payload.user;
         state.accessToken = action.payload.accessToken;
         state.isAuthenticated = true;
         state.loading = false;
         state.error = null;
       })
-      .addCase(refreshSessionThunk.rejected, (state) => {
+      .addCase(refreshSessionThunk.rejected, (state, action) => {
+        if (action.payload !== 'denied') return;
+        state.sessionGeneration++;
         state.user = null;
         state.accessToken = null;
         state.isAuthenticated = false;
@@ -201,6 +220,8 @@ const authSlice = createSlice({
 });
 
 export const {
+  adminSignedIn,
+  sessionRestored,
   clearAuthError,
   clearOtpResentMessage,
   clearPendingVerificationEmail,

@@ -1,4 +1,8 @@
 export const API_ENDPOINTS = {
+  ADMIN: {
+    LOGIN: '/admin/login',
+    ME: '/admin/me',
+  },
   AUTH: {
     LOGIN: '/auth/login',
     REGISTER: '/auth/register',
