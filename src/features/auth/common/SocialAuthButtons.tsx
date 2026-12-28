@@ -1,3 +1,4 @@
+import { startGoogleSignIn } from '../services/googleRedirect';
 import { Button } from '../../../components/ui';
 import { authService } from '../services/auth.service';
 
@@ -41,10 +42,6 @@ const GitHubIcon = () => (
 );
 
 export const SocialAuthButtons = ({ disabled }: SocialAuthButtonsProps) => {
-  const handleOAuthLogin = (provider: 'google' | 'github') => {
-    window.location.replace(authService.getOAuthUrl(provider));
-  };
-
   return (
     <div className="grid grid-cols-2 gap-3">
       <Button
@@ -53,7 +50,7 @@ export const SocialAuthButtons = ({ disabled }: SocialAuthButtonsProps) => {
         size="md"
         width="full"
         disabled={disabled}
-        onClick={() => handleOAuthLogin('google')}
+        onClick={startGoogleSignIn}
       >
         <span className="inline-flex items-center justify-center gap-2">
           <GoogleIcon />
@@ -67,7 +64,7 @@ export const SocialAuthButtons = ({ disabled }: SocialAuthButtonsProps) => {
         size="md"
         width="full"
         disabled={disabled}
-        onClick={() => handleOAuthLogin('github')}
+        onClick={() => window.location.replace(authService.getOAuthUrl('github'))}
       >
         <span className="inline-flex items-center justify-center gap-2">
           <GitHubIcon />

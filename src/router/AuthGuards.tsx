@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAppSelector } from '../store/hooks';
 import { ROUTES } from './routes';
 
@@ -20,7 +20,9 @@ export const ProtectedRoute = ({ children }: GuardProps) => {
 };
 
 export const GuestOnlyRoute = ({ children }: GuardProps) => {
-  const { isAuthenticated, accessToken, user } = useAppSelector((state) => state.auth,);
+  const { isAuthenticated, accessToken, user } = useAppSelector(
+    (state) => state.auth,
+  );
   const hasSession = isAuthenticated && Boolean(accessToken);
 
   if (hasSession) {
@@ -46,6 +48,32 @@ export const VerifyEmailRoute = ({ children }: GuardProps) => {
 
   if (hasSession) {
     return <Navigate to={ROUTES.HOME} replace />;
+  }
+
+  return <>{children}</>;
+};
+
+export const ResetPasswordRoute = ({ children }: GuardProps) => {
+  const location = useLocation();
+  const { isAuthenticated, accessToken } = useAppSelector(
+    (state) => state.auth,
+  );
+  const recoveryResetToken = useAppSelector(
+    (state) => state.passwordRecovery.resetToken,
+  );
+  const hasSession = isAuthenticated && Boolean(accessToken);
+
+  if (hasSession) {
+    return <Navigate to={ROUTES.HOME} replace />;
+  }
+
+  const locationState = location.state as { resetToken?: unknown } | null;
+  const hasRouteResetToken =
+    typeof locationState?.resetToken === 'string' &&
+    locationState.resetToken.trim().length > 0;
+
+  if (!recoveryResetToken && !hasRouteResetToken) {
+    return <Navigate to={ROUTES.FORGOT_PASSWORD} replace />;
   }
 
   return <>{children}</>;

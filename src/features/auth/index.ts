@@ -1,37 +1,65 @@
-export { AuthBrandingPanel } from './common';
-export { useRegister } from './hooks/useRegister';
-export { LoginPage, CandidateRegister, OtpVerificationPage, RecruiterRegisterPage } from './pages';
+export { AuthBrandingPanel, SocialAuthButtons } from './common';
+export { useForgotPassword } from './hooks/useForgotPassword';
 export { useLogin } from './hooks/useLogin';
 export { maskEmail, useOtpVerification } from './hooks/useOtpVerification';
 export { useRecruiterRegister } from './hooks/useRecruiterRegister';
+export { useRegister } from './hooks/useRegister';
+export { useResetPassword } from './hooks/useResetPassword';
+export {
+  CandidateRegister,
+  ForgotPasswordPage,
+  LoginPage,
+  OtpVerificationPage,
+  RecruiterRegisterPage,
+  ResetPasswordPage,
+  VerifyOtpPage,
+} from './pages';
 export {
   clearAuthError,
+  clearOtpResentMessage,
+  clearPendingVerificationEmail,
   default as authReducer,
   logout,
   setAccessToken,
 } from './store/authSlice';
 export {
+  clearForgotPasswordMessage,
+  clearPasswordRecoveryState,
+  clearRecoveryError,
+  clearRecoveryOtpMessage,
+  default as passwordRecoveryReducer,
+} from './store/passwordRecoverySlice';
+export {
+  forgotPasswordThunk,
   loginThunk,
-  registerThunk,
   logoutThunk,
   refreshSessionThunk,
   registerRecruiterThunk,
+  registerThunk,
   resendOtpThunk,
+  resetPasswordThunk,
   verifyOtpThunk,
+  verifyPasswordResetOtpThunk,
 } from './store/authThunk';
 export type {
   AuthState,
+  AuthThunkError,
   AuthUser,
+  ForgotPasswordPayload,
+  IdentityHealthData,
   LoginFormValues,
   LoginResponseData,
+  OtpPurpose,
+  PasswordRecoveryState,
   RecruiterRegisterFormValues,
   RecruiterRegisterPayload,
   RecruiterRegisterResponseData,
-  ResendOtpPayload,
-  VerifyOtpPayload,
-  VerifyOtpResponseData,
   RegisterFormValues,
   RegisterPayload,
   RegisterResponseData,
-  RegisterRole
+  RegisterRole,
+  ResendOtpPayload,
+  ResetPasswordPayload,
+  VerifyOtpPayload,
+  VerifyOtpResponseData,
 } from './types/auth.types';

@@ -21,7 +21,7 @@ function renderOtpRoute(email = 'hr@acme.com') {
   const memoryRouter = createMemoryRouter(
     [
       { path: ROUTES.VERIFY_EMAIL, element: <OtpVerificationPage /> },
-      { path: ROUTES.LOGIN, element: <div>Login Page</div> },
+      { path: ROUTES.HOME, element: <div>Home Page</div> },
     ],
     {
       initialEntries: [{ pathname: ROUTES.VERIFY_EMAIL, state: { email } }],
@@ -55,7 +55,7 @@ describe('OtpVerificationPage', () => {
     vi.restoreAllMocks();
   });
 
-  it('navigates to the login page when OTP verification succeeds', async () => {
+  it('navigates to the home page when OTP verification succeeds', async () => {
     const user = userEvent.setup();
     const verifySpy = vi.spyOn(authService, 'verifyOtp').mockResolvedValueOnce({
       success: true,
@@ -68,10 +68,11 @@ describe('OtpVerificationPage', () => {
           role: 'RECRUITER',
           status: 'ACTIVE',
         },
+        accessToken: 'verified-access-token',
       },
     });
 
-    renderOtpRoute('hr@acme.com');
+    const { testStore } = renderOtpRoute('hr@acme.com');
 
     await enterOtpDigits(user, '123456');
     await user.click(screen.getByRole('button', { name: 'Verify email' }));
@@ -83,7 +84,9 @@ describe('OtpVerificationPage', () => {
       });
     });
 
-    expect(await screen.findByText('Login Page')).toBeInTheDocument();
+    expect(await screen.findByText('Home Page')).toBeInTheDocument();
+    expect(testStore.getState().auth.isAuthenticated).toBe(true);
+    expect(testStore.getState().auth.accessToken).toBe('verified-access-token');
   });
 
   it('displays an error when an invalid OTP is submitted', async () => {
@@ -111,7 +114,7 @@ describe('OtpVerificationPage', () => {
     expect(
       await screen.findByText('Invalid or expired verification code'),
     ).toBeInTheDocument();
-    expect(screen.queryByText('Login Page')).not.toBeInTheDocument();
+    expect(screen.queryByText('Home Page')).not.toBeInTheDocument();
   });
 
   it('displays an error on resend OTP failure and allows retrying after cooldown', async () => {

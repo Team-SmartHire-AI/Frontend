@@ -5,20 +5,23 @@ export interface ApiResponse<T> {
   data: T;
 }
 
-export interface ValidationErrorDetail {
+export interface ApiValidationDetail {
   location?: string;
-  path: string;
+  path?: string;
   message: string;
 }
 
+export type ValidationErrorDetail = ApiValidationDetail;
+
 export interface ApiErrorDetail {
   code: string;
-  details?: ValidationErrorDetail[] | unknown;
+  details?: ApiValidationDetail[];
 }
 
 // Standard API error response matching identity-service
 export interface ApiErrorResponse {
   success: false;
   message: string;
-  error: ApiErrorDetail;
+  error?: ApiErrorDetail;
+  errors?: Record<string, string[]>;
 }

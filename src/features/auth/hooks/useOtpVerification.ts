@@ -10,11 +10,32 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ROUTES } from '../../../router/routes';
 import { useAppDispatch, useAppSelector } from '../../../store/hooks';
-import { clearAuthError, logout } from '../store/authSlice';
-import { resendOtpThunk, verifyOtpThunk } from '../store/authThunk';
+import {
+  clearAuthError,
+  clearOtpResentMessage,
+  clearPendingVerificationEmail,
+  logout,
+} from '../store/authSlice';
+import {
+  resendOtpThunk,
+  verifyOtpThunk,
+  verifyPasswordResetOtpThunk,
+} from '../store/authThunk';
+import {
+  clearPasswordRecoveryState,
+  clearRecoveryError,
+  clearRecoveryOtpMessage,
+} from '../store/passwordRecoverySlice';
+import type { OtpPurpose } from '../types/auth.types';
 
 const OTP_LENGTH = 6;
 const RESEND_COOLDOWN_SECONDS = 30;
+
+interface OtpLocationState {
+  email?: string;
+  purpose?: OtpPurpose;
+  from?: string;
+}
 
 export function maskEmail(email: string): string {
   const trimmed = email.trim();
@@ -39,14 +60,32 @@ export const useOtpVerification = () => {
   const dispatch = useAppDispatch();
   const location = useLocation();
   const navigate = useNavigate();
-  const { loading, error, user } = useAppSelector((state) => state.auth);
+  const auth = useAppSelector((state) => state.auth);
+  const recovery = useAppSelector((state) => state.passwordRecovery);
 
+  const locationState = location.state as OtpLocationState | null;
   const routeEmail =
-    typeof (location.state as { email?: unknown } | null)?.email === 'string'
-      ? (location.state as { email: string }).email
-      : '';
-  const email = user?.email ?? routeEmail;
+    typeof locationState?.email === 'string' ? locationState.email : '';
+  const explicitPurpose: OtpPurpose | undefined =
+    locationState?.purpose ??
+    (recovery.email && !auth.pendingVerificationEmail
+      ? 'PASSWORD_RESET'
+      : auth.pendingVerificationEmail
+        ? 'EMAIL_VERIFICATION'
+        : undefined);
+  const purpose: OtpPurpose = explicitPurpose ?? 'EMAIL_VERIFICATION';
+  const isPasswordReset = purpose === 'PASSWORD_RESET';
+
+  const email = isPasswordReset
+    ? routeEmail || recovery.email || ''
+    : routeEmail || auth.pendingVerificationEmail || auth.user?.email || '';
   const maskedEmail = email ? maskEmail(email) : '';
+
+  const loading = isPasswordReset ? recovery.loading : auth.loading;
+  const error = isPasswordReset ? recovery.error : auth.error;
+  const successMessage = isPasswordReset
+    ? recovery.otpResentMessage
+    : auth.otpResentMessage;
 
   const [digits, setDigits] = useState<string[]>(
     Array.from({ length: OTP_LENGTH }, () => ''),
@@ -56,6 +95,18 @@ export const useOtpVerification = () => {
     RESEND_COOLDOWN_SECONDS,
   );
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
+
+  useEffect(() => {
+    return () => {
+      if (isPasswordReset) {
+        dispatch(clearRecoveryError());
+        dispatch(clearRecoveryOtpMessage());
+      } else {
+        dispatch(clearAuthError());
+        dispatch(clearOtpResentMessage());
+      }
+    };
+  }, [dispatch, isPasswordReset]);
 
   useEffect(() => {
     if (secondsLeft <= 0) {
@@ -122,6 +173,44 @@ export const useOtpVerification = () => {
     inputRefs.current[focusIndex]?.focus();
   }, []);
 
+  const handleVerify = useCallback(
+    async (code: string) => {
+      if (!email) return;
+      const normalizedEmail = email.trim().toLowerCase();
+      try {
+        if (isPasswordReset) {
+          const result = await dispatch(
+            verifyPasswordResetOtpThunk({
+              email: normalizedEmail,
+              otp: code,
+            }),
+          ).unwrap();
+
+          if (result.resetToken) {
+            navigate(ROUTES.RESET_PASSWORD, {
+              replace: true,
+              state: { resetToken: result.resetToken },
+            });
+          }
+          return;
+        }
+
+        await dispatch(
+          verifyOtpThunk({
+            email: normalizedEmail,
+            otp: code,
+            ...(explicitPurpose ? { purpose: explicitPurpose } : {}),
+          }),
+        ).unwrap();
+
+        navigate(ROUTES.HOME, { replace: true });
+      } catch {
+        // Error state is handled by the corresponding slice
+      }
+    },
+    [dispatch, email, explicitPurpose, isPasswordReset, navigate],
+  );
+
   const handleVerifySubmit = useCallback(
     async (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
@@ -140,47 +229,80 @@ export const useOtpVerification = () => {
       }
 
       setValidationError(null);
-      try {
-        await dispatch(verifyOtpThunk({ email, otp })).unwrap();
-        navigate(ROUTES.LOGIN, { replace: true });
-      } catch {
-        // Error state is handled by authSlice
-      }
+      await handleVerify(otp);
     },
-    [digits, dispatch, email, navigate],
+    [digits, email, handleVerify],
   );
+
+  const handleResend = useCallback(() => {
+    if (!email) return;
+    void dispatch(
+      resendOtpThunk({
+        email: email.trim().toLowerCase(),
+        ...(explicitPurpose ? { purpose: explicitPurpose } : {}),
+      }),
+    );
+  }, [dispatch, email, explicitPurpose]);
 
   const handleResendCode = useCallback(() => {
     if (secondsLeft > 0 || !email) {
       return;
     }
     setSecondsLeft(RESEND_COOLDOWN_SECONDS);
-    void dispatch(resendOtpThunk({ email }));
-  }, [dispatch, email, secondsLeft]);
+    handleResend();
+  }, [email, handleResend, secondsLeft]);
 
   const clearError = useCallback(() => {
-    dispatch(clearAuthError());
-  }, [dispatch]);
+    if (isPasswordReset) {
+      dispatch(clearRecoveryError());
+    } else {
+      dispatch(clearAuthError());
+    }
+  }, [dispatch, isPasswordReset]);
+
+  const clearSuccess = useCallback(() => {
+    if (isPasswordReset) {
+      dispatch(clearRecoveryOtpMessage());
+    } else {
+      dispatch(clearOtpResentMessage());
+    }
+  }, [dispatch, isPasswordReset]);
+
+  const fromRoute =
+    typeof locationState?.from === 'string' ? locationState.from : null;
+  const userRole = auth.user?.role;
 
   const handleChangeEmail = useCallback(() => {
-    const fromRoute =
-      typeof (location.state as { from?: unknown } | null)?.from === 'string'
-        ? (location.state as { from: string }).from
-        : null;
+    if (isPasswordReset) {
+      dispatch(clearPasswordRecoveryState());
+      navigate(ROUTES.FORGOT_PASSWORD);
+      return;
+    }
 
-    dispatch(logout());
+    dispatch(clearPendingVerificationEmail());
+    dispatch(clearAuthError());
+    dispatch(clearOtpResentMessage());
 
     if (fromRoute) {
+      dispatch(logout());
       navigate(fromRoute, { replace: true });
       return;
     }
 
-    navigate(ROUTES.RECRUITER_REGISTER, { replace: true });
-  }, [dispatch, location.state, navigate]);
+    if (userRole === 'RECRUITER') {
+      dispatch(logout());
+      navigate(ROUTES.RECRUITER_REGISTER, { replace: true });
+      return;
+    }
+
+    navigate(ROUTES.REGISTER);
+  }, [dispatch, fromRoute, isPasswordReset, navigate, userRole]);
 
   const formattedCountdown = `00:${String(secondsLeft).padStart(2, '0')}`;
 
   return {
+    email,
+    purpose,
     digits,
     inputRefs,
     maskedEmail,
@@ -190,12 +312,16 @@ export const useOtpVerification = () => {
     formattedCountdown,
     loading,
     error,
+    successMessage,
     handleDigitChange,
     handleKeyDown,
     handlePaste,
+    handleVerify,
     handleVerifySubmit,
+    handleResend,
     handleResendCode,
     handleChangeEmail,
     clearError,
+    clearSuccess,
   };
 };

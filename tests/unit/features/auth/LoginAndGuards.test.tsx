@@ -1,3 +1,4 @@
+import * as googleRedirect from '../../../../src/features/auth/services/googleRedirect';
 import { Provider } from 'react-redux';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -174,7 +175,9 @@ describe('AuthGuards and LoginPage', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('renders Google and GitHub buttons on both LoginPage and CandidateRegister', () => {
+  it('renders Google and GitHub buttons on both LoginPage and CandidateRegister', async () => {
+    const user = userEvent.setup();
+    const start = vi.spyOn(googleRedirect, 'startGoogleSignIn').mockImplementation(() => {});
     const loginStore = createTestStore();
     const loginRouter = createMemoryRouter(
       [{ path: ROUTES.LOGIN, element: <LoginPage /> }],
@@ -185,7 +188,8 @@ describe('AuthGuards and LoginPage', () => {
         <RouterProvider router={loginRouter} />
       </Provider>,
     );
-    expect(screen.getByRole('button', { name: 'Google' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Google' }));
+    expect(start).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'GitHub' })).toBeInTheDocument();
     unmount();
 
@@ -203,7 +207,8 @@ describe('AuthGuards and LoginPage', () => {
         <RouterProvider router={regRouter} />
       </Provider>,
     );
-    expect(screen.getByRole('button', { name: 'Google' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Google' }));
+    expect(start).toHaveBeenCalledTimes(2);
     expect(screen.getByRole('button', { name: 'GitHub' })).toBeInTheDocument();
   });
 

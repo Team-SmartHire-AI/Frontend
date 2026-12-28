@@ -1,3 +1,4 @@
+import { consumeGoogleRedirect } from '../features/auth/services/googleRedirect';
 import { useEffect, useState } from 'react';
 import { Provider } from 'react-redux';
 import { RouterProvider } from 'react-router-dom';
@@ -31,7 +32,12 @@ function App() {
     });
 
     if (!bootstrapPromise) {
-      bootstrapPromise = store.dispatch(refreshSessionThunk());
+      const fromGoogle = consumeGoogleRedirect() && window.location.pathname === ROUTES.HOME;
+      bootstrapPromise = store.dispatch(refreshSessionThunk()).then((action) => {
+        if (fromGoogle && refreshSessionThunk.rejected.match(action)) {
+          return router.navigate(ROUTES.LOGIN + '?error=google_session', { replace: true });
+        }
+      });
     }
 
     void bootstrapPromise.finally(() => {
