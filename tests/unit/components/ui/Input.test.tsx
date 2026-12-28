@@ -65,4 +65,27 @@ describe('Input', () => {
     expect(screen.getByTestId('lead-icon')).toBeInTheDocument();
     expect(screen.getByTestId('trail-icon')).toBeInTheDocument();
   });
+
+  it('toggles password visibility when the eye button is clicked', async () => {
+    const user = userEvent.setup();
+    render(
+      <Input
+        label="Password"
+        type="password"
+        value="Secret@123"
+        onChange={() => {}}
+      />,
+    );
+
+    const input = screen.getByLabelText('Password');
+    expect(input).toHaveAttribute('type', 'password');
+
+    const showButton = screen.getByRole('button', { name: 'Show password' });
+    await user.click(showButton);
+    expect(input).toHaveAttribute('type', 'text');
+
+    const hideButton = screen.getByRole('button', { name: 'Hide password' });
+    await user.click(hideButton);
+    expect(input).toHaveAttribute('type', 'password');
+  });
 });

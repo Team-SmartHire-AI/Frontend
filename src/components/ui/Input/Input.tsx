@@ -1,4 +1,4 @@
-import { useId, type FC } from 'react';
+import { useId, useState, type FC } from 'react';
 import {
   INPUT_CONTAINER_BASE_CLASSES,
   INPUT_CONTAINER_STATE_CLASSES,
@@ -32,6 +32,9 @@ export const Input: FC<InputProps> = ({
   const inputId = id ?? generatedId;
   const errorId = `${inputId}-error`;
   const hasError = Boolean(error || errorMessage);
+  const [showPassword, setShowPassword] = useState(false);
+  const isPasswordField = type === 'password' && !trailingIcon;
+  const resolvedType = isPasswordField && showPassword ? 'text' : type;
 
   const stateClasses = disabled
     ? INPUT_CONTAINER_STATE_CLASSES.disabled
@@ -65,7 +68,7 @@ export const Input: FC<InputProps> = ({
 
         <input
           id={inputId}
-          type={type}
+          type={resolvedType}
           value={value}
           onChange={onChange}
           placeholder={placeholder}
@@ -77,6 +80,31 @@ export const Input: FC<InputProps> = ({
           className={INPUT_FIELD_CLASSES}
           {...rest}
         />
+
+        {isPasswordField && (
+          <button
+            type="button"
+            disabled={disabled}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            aria-pressed={showPassword}
+            onClick={() => setShowPassword((prev) => !prev)}
+            className="shrink-0 text-[#6e7787] hover:text-[#1d3157] flex items-center cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <svg
+              aria-hidden="true"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+            >
+              <path d="M2 12Q12 -3 22 12Q12 27 2 12Z" />
+              <circle cx="12" cy="12" r="3" />
+              {showPassword && <path d="M3 3L21 21" />}
+            </svg>
+          </button>
+        )}
 
         {trailingIcon && (
           <span className={INPUT_ICON_CLASSES} aria-hidden="true">

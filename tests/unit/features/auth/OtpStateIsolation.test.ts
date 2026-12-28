@@ -246,14 +246,14 @@ describe('OTP & Password Recovery State Isolation', () => {
     vi.spyOn(authService, 'resetPassword').mockResolvedValueOnce({
       success: true,
       message: 'Password reset',
-      data: { user: AUTH_USER, accessToken: 'new-session-token' },
+      data: null,
     });
     await store.dispatch(
       resetPasswordThunk({ token: 'token-456', newPassword: 'NewPassword@1' }),
     );
 
-    expect(store.getState().auth.isAuthenticated).toBe(true);
-    expect(store.getState().auth.accessToken).toBe('new-session-token');
+    expect(store.getState().auth.isAuthenticated).toBe(false);
+    expect(store.getState().auth.accessToken).toBeNull();
     expect(store.getState().passwordRecovery.resetToken).toBeNull();
 
     vi.spyOn(authService, 'refresh').mockResolvedValueOnce({

@@ -1,6 +1,7 @@
 export const ROUTES = {
   ADMIN_LOGIN: '/admin/login',
   ADMIN_DASHBOARD: '/admin/dashboard',
+  ADMIN_PROFILE: '/admin/profile',
   HOME: '/',
   LOGIN: '/login',
   REGISTER: '/register',
