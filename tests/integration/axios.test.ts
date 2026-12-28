@@ -1,3 +1,5 @@
+import { registerSessionUserProvider } from '../../src/services/api/refresh';
+import type { LoginResponseData } from '../../src/features/auth/types/auth.types';
 // @vitest-environment node
 import { createServer, type RequestListener } from 'node:http';
 import { once } from 'node:events';
@@ -14,6 +16,13 @@ import { adminService } from '../../src/features/auth/services/admin.service';
 const { ADMIN, AUTH } = API_ENDPOINTS;
 const originalURL = api.defaults.baseURL;
 const server = createServer();
+const user = {
+  id: crypto.randomUUID(),
+  role: 'ADMIN',
+  status: 'ACTIVE',
+  email: crypto.randomUUID() + '@example.invalid',
+  name: 'Admin',
+};
 
 async function listen(handler: RequestListener) {
   server.on('request', handler);
@@ -27,6 +36,7 @@ async function listen(handler: RequestListener) {
 afterEach(async () => {
   api.defaults.baseURL = originalURL;
   registerAccessTokenProvider(() => null);
+  registerSessionUserProvider(() => null);
   registerAuthFailureHandler(() => {});
   registerTokenRefreshedHandler(() => {});
   server.removeAllListeners('request');
@@ -67,7 +77,7 @@ it('shares explicit refresh calls and permits a new rotation once settled', asyn
     if (req.url === AUTH.REFRESH && req.method === 'POST') calls++;
     res.end(
       JSON.stringify({
-        data: { accessToken: crypto.randomUUID(), user: { id: crypto.randomUUID() } },
+        data: { accessToken: crypto.randomUUID(), user },
       }),
     );
   });
@@ -86,8 +96,9 @@ it.each([true, false])(
     const failure = vi.fn();
     registerAuthFailureHandler(failure);
     registerAccessTokenProvider(() => token);
-    const update = vi.fn((value: string) => {
-      token = value;
+    registerSessionUserProvider(() => user);
+    const update = vi.fn((value: LoginResponseData) => {
+      token = value.accessToken;
     });
     registerTokenRefreshedHandler(update);
     let refreshes = 0;
@@ -99,7 +110,7 @@ it.each([true, false])(
         res.statusCode = success ? 200 : 401;
         res.end(
           JSON.stringify({
-            data: { accessToken: renewed, user: { id: crypto.randomUUID() } },
+            data: { accessToken: renewed, user },
           }),
         );
         return;
@@ -123,5 +134,40 @@ it.each([true, false])(
     expect(failure).toHaveBeenCalledTimes(success ? 0 : 1);
     expect(update).toHaveBeenCalledTimes(success ? 1 : 0);
     expect(retries).toBe(success ? 3 : 0);
+  },
+);
+
+it.each(['other user', 'role change', 'suspended', 'unavailable', 'session changed'])(
+  'does not install a token or retry after %s',
+  async (scenario) => {
+    const failure = vi.fn();
+    const update = vi.fn();
+    let token = crypto.randomUUID();
+    registerAuthFailureHandler(failure);
+    registerTokenRefreshedHandler(update);
+    registerSessionUserProvider(() => user);
+    registerAccessTokenProvider(() => token);
+    let attempts = 0;
+    await listen((req, res) => {
+      if (req.url !== AUTH.REFRESH) {
+        attempts++;
+        res.statusCode = 401;
+        res.end();
+        return;
+      }
+      const returned = { ...user };
+      if (scenario === 'other user') returned.id = crypto.randomUUID();
+      if (scenario === 'role change') returned.role = 'CANDIDATE';
+      if (scenario === 'suspended') returned.status = 'SUSPENDED';
+      if (scenario === 'unavailable') res.statusCode = 503;
+      if (scenario === 'session changed') token = crypto.randomUUID();
+      res.end(JSON.stringify({ data: { user: returned, accessToken: crypto.randomUUID() } }));
+    });
+    await expect(api.get(ADMIN.ME)).rejects.toBeDefined();
+    expect(attempts).toBe(1);
+    expect(update).not.toHaveBeenCalled();
+    expect(failure).toHaveBeenCalledTimes(
+      ['unavailable', 'session changed'].includes(scenario) ? 0 : 1,
+    );
   },
 );

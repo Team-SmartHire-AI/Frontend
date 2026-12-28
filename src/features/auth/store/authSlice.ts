@@ -22,7 +22,7 @@ const authSlice = createSlice({
   name: 'auth',
   initialState,
   reducers: {
-    adminSignedIn(state, { payload }: PayloadAction<LoginResponseData>) {
+    sessionRestored(state, { payload }: PayloadAction<LoginResponseData>) {
       state.user = payload.user;
       state.accessToken = payload.accessToken;
       state.isAuthenticated = true;
@@ -143,7 +143,8 @@ const authSlice = createSlice({
         state.loading = false;
         state.error = null;
       })
-      .addCase(refreshSessionThunk.rejected, (state) => {
+      .addCase(refreshSessionThunk.rejected, (state, action) => {
+        if (action.payload !== 'denied') return;
         state.user = null;
         state.accessToken = null;
         state.isAuthenticated = false;
@@ -152,5 +153,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { adminSignedIn, clearAuthError, logout, setAccessToken } = authSlice.actions;
+export const { sessionRestored, clearAuthError, logout, setAccessToken } = authSlice.actions;
 export default authSlice.reducer;

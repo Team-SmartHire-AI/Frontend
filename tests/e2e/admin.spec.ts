@@ -37,6 +37,12 @@ test('admin cookie rotates once for concurrent 401s and disappears on logout', a
   expect((await context.cookies(api + ADMIN.ME)).some((c) => c.name === first.name)).toBe(
     false,
   );
+  await page.route(api + ADMIN.ME, route => route.abort('internetdisconnected'), { times: 1 });
+  await page.reload();
+  await expect(page.getByRole('alert')).toContainText('Unable to verify');
+  await expect(signOut).toBeHidden();
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await expect(signOut).toBeVisible();
   await page.reload();
   await expect(signOut).toBeVisible();
   const [second] = await cookies();

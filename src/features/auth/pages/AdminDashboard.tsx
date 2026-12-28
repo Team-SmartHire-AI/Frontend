@@ -1,3 +1,4 @@
+import { isAccessDenied } from '../../../services/api/refresh';
 import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { ROUTES } from '../../../router/routes';
@@ -21,31 +22,26 @@ function VerifiedWorkspace({ id }: { id: string }) {
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState('');
 
+  const [attempt, setAttempt] = useState(0);
+  const [unavailable, setUnavailable] = useState(false);
+
   useEffect(() => {
-    let request: AbortController | undefined;
-    function verify() {
-      request?.abort();
-      request = new AbortController();
-      const { signal } = request;
-      setProfile(null);
-      void adminService
-        .me(signal)
-        .then((admin) => {
-          if (signal.aborted) return;
-          if (!isActiveAdmin(admin) || admin.id !== id) dispatch(logout());
-          else setProfile(admin);
-        })
-        .catch(() => {
-          if (!signal.aborted) dispatch(logout());
-        });
-    }
-    verify();
-    window.addEventListener('focus', verify);
-    return () => {
-      request?.abort();
-      window.removeEventListener('focus', verify);
-    };
-  }, [dispatch, id]);
+    const request = new AbortController();
+    const { signal } = request;
+    void adminService
+      .me(signal)
+      .then((admin) => {
+        if (signal.aborted) return;
+        if (!isActiveAdmin(admin) || admin.id !== id) dispatch(logout());
+        else setProfile(admin);
+      })
+      .catch((failure) => {
+        if (signal.aborted) return;
+        if (isAccessDenied(failure)) dispatch(logout());
+        else setUnavailable(true);
+      });
+    return () => request.abort();
+  }, [dispatch, id, attempt]);
 
   async function signOut() {
     setSigningOut(true);
@@ -58,6 +54,24 @@ function VerifiedWorkspace({ id }: { id: string }) {
     }
   }
 
+  if (unavailable)
+    return (
+      <main className="mx-auto max-w-lg p-10">
+        <p role="alert">
+          Unable to verify administrator access. Check your connection and try again.
+        </p>
+        <button
+          type="button"
+          className="mt-4 rounded-lg bg-[#5948ce] px-5 py-2 text-white"
+          onClick={() => {
+            setUnavailable(false);
+            setAttempt((value) => value + 1);
+          }}
+        >
+          Retry
+        </button>
+      </main>
+    );
   if (!profile)
     return (
       <main className="p-10" role="status">

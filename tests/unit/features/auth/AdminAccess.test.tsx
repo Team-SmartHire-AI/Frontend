@@ -5,7 +5,7 @@ import { AdminDashboard } from '../../../../src/features/auth/pages/AdminDashboa
 import { adminService } from '../../../../src/features/auth/services/admin.service';
 import { refreshSessionThunk } from '../../../../src/features/auth/store/authThunk';
 import { ROUTES } from '../../../../src/router/routes';
-import { createTestStore, render, screen } from '../../../test-utils';
+import { createTestStore, render, screen, userEvent } from '../../../test-utils';
 
 function openDashboard(role: string, status = 'ACTIVE') {
   const store = createTestStore();
@@ -54,4 +54,17 @@ it('clears a revoked admin session without displaying the cached profile', async
   expect(screen.queryByText(user.email)).not.toBeInTheDocument();
   expect(await screen.findByText('Sign in again')).toBeInTheDocument();
   expect(store.getState().auth.accessToken).toBeNull();
+});
+
+it('keeps the session during an outage and verifies only on explicit retry', async () => {
+  const me = vi.spyOn(adminService, 'me').mockRejectedValueOnce({ status: 503 });
+  const { store, user } = openDashboard('ADMIN');
+  await screen.findByRole('alert');
+  expect(store.getState().auth.isAuthenticated).toBe(true);
+  expect(screen.queryByText(user.email)).not.toBeInTheDocument();
+  me.mockResolvedValue(user);
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+  await screen.findByText(user.email);
+  window.dispatchEvent(new Event('focus'));
+  expect(me).toHaveBeenCalledTimes(2);
 });

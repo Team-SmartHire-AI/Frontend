@@ -1,4 +1,4 @@
-import { refreshSession } from '../refresh';
+import { isAccessDenied, refreshSession } from '../refresh';
 import { currentAccessToken } from './request.interceptor';
 import axios, { type AxiosError, type AxiosInstance, type AxiosResponse } from 'axios';
 import type { ApiErrorResponse } from '../../../types/api.types';
@@ -150,11 +150,12 @@ export const createResponseErrorInterceptor = (
         .then(({ data }) => {
           if (currentAccessToken() !== current) throw new Error('Session changed');
           lastRotation = { previous: 'Bearer ' + current, next: data.accessToken };
-          options.onTokenRefreshed?.(data.accessToken);
+          options.onTokenRefreshed?.(data);
           return data.accessToken;
         })
         .catch((failure) => {
-          if (currentAccessToken() === current) options.onAuthFailure?.();
+          if (currentAccessToken() === current && isAccessDenied(failure))
+            options.onAuthFailure?.();
           throw failure;
         })
         .finally(() => {

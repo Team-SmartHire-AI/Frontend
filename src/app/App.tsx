@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Provider } from 'react-redux';
 import { RouterProvider } from 'react-router-dom';
-import { logout, refreshSessionThunk, setAccessToken } from '../features/auth';
+import { logout, refreshSessionThunk } from '../features/auth';
 import { router, ROUTES } from '../router';
 import {
   registerAuthFailureHandler,
   registerTokenRefreshedHandler,
 } from '../services/api/axios';
 import { registerAccessTokenProvider } from '../services/api/interceptors/request.interceptor';
+import { registerSessionUserProvider } from '../services/api/refresh';
+import { sessionRestored } from '../features/auth/store/authSlice';
 import { store } from '../store';
 
 let bootstrapPromise: Promise<unknown> | null = null;
@@ -17,8 +19,9 @@ function App() {
 
   useEffect(() => {
     registerAccessTokenProvider(() => store.getState().auth.accessToken);
-    registerTokenRefreshedHandler((accessToken) => {
-      store.dispatch(setAccessToken(accessToken));
+    registerSessionUserProvider(() => store.getState().auth.user);
+    registerTokenRefreshedHandler((session) => {
+      store.dispatch(sessionRestored(session));
     });
     registerAuthFailureHandler(() => {
       store.dispatch(logout());

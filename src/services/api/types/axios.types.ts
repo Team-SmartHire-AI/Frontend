@@ -1,3 +1,4 @@
+import type { LoginResponseData } from '../../../features/auth/types/auth.types';
 import type { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import type { ApiErrorResponse } from '../../../types/api.types';
 import type { API_ERROR_KINDS } from '../constants/axios.constants';
@@ -21,6 +22,6 @@ export interface NormalizedApiError {
 
 export interface ResponseInterceptorOptions {
   onAuthFailure?: () => void;
-  onTokenRefreshed?: (accessToken: string) => void;
+  onTokenRefreshed?: (session: LoginResponseData) => void;
 }
 
