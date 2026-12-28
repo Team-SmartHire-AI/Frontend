@@ -1,3 +1,4 @@
+import { sessionSignal } from '../session';
 import { isAccessDenied, refreshSession } from '../refresh';
 import { currentAccessToken } from './request.interceptor';
 import axios, { type AxiosError, type AxiosInstance, type AxiosResponse } from 'axios';
@@ -46,9 +47,7 @@ const isTimeoutError = (error: AxiosError<ApiErrorResponse>): boolean => {
   );
 };
 
-export const isNormalizedApiError = (
-  error: unknown,
-): error is NormalizedApiError => {
+export const isNormalizedApiError = (error: unknown): error is NormalizedApiError => {
   return (
     typeof error === 'object' &&
     error !== null &&
@@ -132,8 +131,8 @@ export const createResponseErrorInterceptor = (
   axiosInstance: AxiosInstance,
   options: ResponseInterceptorOptions = {},
 ) => {
-  let rotation: Promise<string> | undefined;
-  let lastRotation: { previous: string; next: string } | undefined;
+  const rotations = new WeakMap<AbortSignal, Promise<string>>();
+  let lastRotation: { session: AbortSignal; previous: string; next: string } | undefined;
 
   return async (error: unknown): Promise<AxiosResponse> => {
     if (
@@ -152,32 +151,49 @@ export const createResponseErrorInterceptor = (
       return Promise.reject(normalizeAxiosError(error));
     }
 
+    const session = originalRequest._session ?? sessionSignal();
+    if (session.aborted) throw new axios.CanceledError('Session ended');
     originalRequest._retry = true;
 
     const sent = originalRequest.headers.get('Authorization');
     const current = currentAccessToken();
     let token: string;
-    if (current && sent === lastRotation?.previous && current === lastRotation?.next) {
+    if (
+      current &&
+      lastRotation?.session === session &&
+      sent === lastRotation.previous &&
+      current === lastRotation?.next
+    ) {
       // The old request finished after another request had already rotated the cookie.
       token = current;
     } else {
       if (sent && sent !== 'Bearer ' + current) throw normalizeAxiosError(error);
-      rotation ??= refreshSession(axiosInstance)
-        .then(({ data }) => {
-          if (currentAccessToken() !== current) throw new Error('Session changed');
-          lastRotation = { previous: 'Bearer ' + current, next: data.accessToken };
-          options.onTokenRefreshed?.(data);
-          return data.accessToken;
-        })
-        .catch((failure) => {
-          if (currentAccessToken() === current && isAccessDenied(failure))
-            options.onAuthFailure?.();
-          throw failure;
-        })
-        .finally(() => {
-          rotation = undefined;
-        });
+      let rotation = rotations.get(session);
+      if (!rotation) {
+        rotation = refreshSession(axiosInstance)
+          .then(({ data }) => {
+            if (session.aborted || currentAccessToken() !== current)
+              throw new Error('Session changed');
+            lastRotation = { session, previous: 'Bearer ' + current, next: data.accessToken };
+            options.onTokenRefreshed?.(data);
+            return data.accessToken;
+          })
+          .catch((failure) => {
+            if (
+              !session.aborted &&
+              currentAccessToken() === current &&
+              isAccessDenied(failure)
+            )
+              options.onAuthFailure?.();
+            throw failure;
+          })
+          .finally(() => {
+            rotations.delete(session);
+          });
+        rotations.set(session, rotation);
+      }
       token = await rotation;
+      if (session.aborted) throw new axios.CanceledError('Session ended');
     }
     originalRequest.headers.set('Authorization', 'Bearer ' + token);
     return axiosInstance(originalRequest);

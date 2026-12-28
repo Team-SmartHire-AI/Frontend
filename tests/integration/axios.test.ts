@@ -171,3 +171,67 @@ it.each(['other user', 'role change', 'suspended', 'unavailable', 'session chang
     );
   },
 );
+
+it.each(['same user', 'different user'])(
+  'isolates a pending 401 refresh across logout and login for the %s',
+  async (scenario) => {
+    const { store } = await import('../../src/store');
+    const { adminSignedIn, logout, sessionRestored } =
+      await import('../../src/features/auth/store/authSlice');
+    const initial = crypto.randomUUID();
+    const next = scenario === 'same user' ? user : { ...user, id: crypto.randomUUID() };
+    const renewed = crypto.randomUUID();
+    const failed = vi.fn();
+    const updated = vi.fn((value: LoginResponseData) =>
+      store.dispatch(sessionRestored(value)),
+    );
+    registerAuthFailureHandler(failed);
+    registerTokenRefreshedHandler(updated);
+    registerAccessTokenProvider(() => store.getState().auth.accessToken);
+    registerSessionUserProvider(() => store.getState().auth.user);
+    store.dispatch(adminSignedIn({ user, accessToken: initial }));
+    const replies: Array<() => void> = [];
+    await listen((req, res) => {
+      if (req.url === AUTH.REFRESH) {
+        const old = replies.length === 0;
+        replies.push(() =>
+          res.end(
+            JSON.stringify({
+              data: {
+                accessToken: old ? crypto.randomUUID() : renewed,
+                user: old ? user : next,
+              },
+            }),
+          ),
+        );
+        return;
+      }
+      res.statusCode = req.headers.authorization === 'Bearer ' + renewed ? 200 : 401;
+      res.end();
+    });
+    try {
+      const oldRequest = api.get(ADMIN.ME).then(
+        () => false,
+        () => true,
+      );
+      await vi.waitFor(() => expect(replies).toHaveLength(1));
+      store.dispatch(logout());
+      // Even identical credentials and token text cannot identify a login boundary.
+      store.dispatch(adminSignedIn({ user: next, accessToken: initial }));
+      const newRequest = api.get(ADMIN.ME);
+      await vi.waitFor(() => expect(replies).toHaveLength(2));
+      replies[0]();
+      expect(await oldRequest).toBe(true);
+      const joined = authService.refresh();
+      replies[1]();
+      expect((await newRequest).status).toBe(200);
+      expect((await joined).data.accessToken).toBe(renewed);
+      expect(replies).toHaveLength(2);
+      expect(updated).toHaveBeenCalledTimes(1);
+      expect(failed).not.toHaveBeenCalled();
+      expect(store.getState().auth.user?.id).toBe(next.id);
+    } finally {
+      store.dispatch(logout());
+    }
+  },
+);

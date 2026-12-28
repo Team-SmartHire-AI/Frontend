@@ -3,7 +3,7 @@ import type { NormalizedApiError } from '../../../services/api/types/axios.types
 import { useState, type FormEvent } from 'react';
 import { useAppDispatch } from '../../../store/hooks';
 import { adminService } from '../services/admin.service';
-import { sessionRestored } from '../store/authSlice';
+import { adminSignedIn } from '../store/authSlice';
 import { ADMIN_LOGIN_MESSAGES, PUBLIC_ADMIN_LOGIN_MESSAGES } from '../constants/adminLogin';
 
 export function loginErrorMessage(error: unknown) {
@@ -49,7 +49,7 @@ export function useAdminLogin() {
         email: String(form.get('email')).trim(),
         password: String(form.get('password')),
       });
-      dispatch(sessionRestored(session));
+      dispatch(adminSignedIn(session));
     } catch (failure) {
       setError(loginErrorMessage(failure));
     } finally {

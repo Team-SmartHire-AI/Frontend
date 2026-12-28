@@ -4,6 +4,7 @@ import type { ApiErrorResponse } from '../../../types/api.types';
 import type { API_ERROR_KINDS } from '../constants/axios.constants';
 
 export interface RetryableAxiosRequestConfig extends InternalAxiosRequestConfig {
+  _session?: AbortSignal;
   _retry?: boolean;
   _skipAuthRefresh?: boolean;
 }

@@ -256,12 +256,15 @@ export const refreshSessionThunk = createAsyncThunk<
   { state: RootState; rejectValue: 'denied' | 'unavailable' }
 >('auth/refreshSession', async (_, { rejectWithValue, getState }) => {
   const before = getState().auth;
+  const unchanged = () => {
+    const current = getState().auth;
+    return current.sessionGeneration === before.sessionGeneration && current.accessToken === before.accessToken;
+  };
   try {
     const response = await authService.refresh();
-    if (getState().auth.accessToken !== before.accessToken) return rejectWithValue('unavailable');
+    if (!unchanged()) return rejectWithValue('unavailable');
     return response.data;
   } catch (error) {
-    const unchanged = getState().auth.accessToken === before.accessToken;
-    return rejectWithValue(unchanged && isAccessDenied(error) ? 'denied' : 'unavailable');
+    return rejectWithValue(unchanged() && isAccessDenied(error) ? 'denied' : 'unavailable');
   }
 });

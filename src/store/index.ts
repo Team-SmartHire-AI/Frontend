@@ -1,4 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit';
+import { endSessionRequests } from '../services/api/session';
 import { rootReducer } from './rootReducer';
 import type { AuthState } from '../features/auth/types/auth.types';
 
@@ -13,6 +14,15 @@ export const store = configureStore({
       return { ...state, auth: { ...auth, accessToken: null, user: auth.user?.role } };
     },
   },
+});
+
+let generation = store.getState().auth.sessionGeneration;
+store.subscribe(() => {
+  const next = store.getState().auth.sessionGeneration;
+  if (generation !== next) {
+    generation = next;
+    endSessionRequests();
+  }
 });
 
 export type RootState = ReturnType<typeof store.getState>;
