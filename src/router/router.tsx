@@ -1,5 +1,5 @@
 import { createBrowserRouter } from 'react-router-dom';
-import { AdminProfilePage } from '../features/admin';
+import { AdminProfilePage, CompanyVerificationPage } from '../features/admin';
 import {
   CandidateRegister,
   ForgotPasswordPage,
@@ -32,6 +32,7 @@ export const router = createBrowserRouter([
         element: <AdminLayout />,
         children: [
           { path: ROUTES.ADMIN_PROFILE, element: <AdminProfilePage /> },
+          { path: ROUTES.ADMIN_COMPANIES, element: <CompanyVerificationPage /> },
         ],
       },
     ],

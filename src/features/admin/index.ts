@@ -1,4 +1,10 @@
 export { AdminProfilePage } from './pages/AdminProfilePage';
+export { CompanyVerificationPage } from './pages/companies/CompanyVerificationPage';
+export { useAdminPageHeader } from './hooks/useAdminPageHeader';
+export type {
+  AdminOutletContext,
+  AdminPageHeader,
+} from './hooks/useAdminPageHeader';
 export { useAdminProfile } from './hooks/useAdminProfile';
 export { adminProfileService } from './services/adminProfile.service';
 export {
