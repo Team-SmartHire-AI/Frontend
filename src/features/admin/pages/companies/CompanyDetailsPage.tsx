@@ -225,8 +225,18 @@ export const CompanyDetailsPage = () => {
 
     const status = STATUS_STYLES[company.status];
     const subscriptionStatus = SUBSCRIPTION_STYLES.none;
-    const isBlocked = company.accountStatus === 'SUSPENDED';
-    const websiteUrl = company.domain ? `https://${company.domain}` : null;
+    const isBlocked =
+        company.accountStatus === 'SUSPENDED' ||
+        company.organizationStatus === 'SUSPENDED';
+    const rawWebsite = company.website?.trim() || '';
+    const websiteUrl = rawWebsite
+        ? /^https?:\/\//i.test(rawWebsite)
+            ? rawWebsite
+            : `https://${rawWebsite}`
+        : null;
+    const websiteLabel = rawWebsite
+        ? rawWebsite.replace(/^https?:\/\//i, '')
+        : '—';
 
     const handleConfirm = async () => {
         if (!pendingAction) return;
@@ -363,14 +373,22 @@ export const CompanyDetailsPage = () => {
                                         rel="noreferrer"
                                         className="text-[#5b4bd6] hover:underline"
                                     >
-                                        {company.domain}
+                                        {websiteLabel}
                                     </a>
                                 ) : (
                                     '—'
                                 )}
                             </Field>
+                            <Field label="Owner">
+                                {company.owner
+                                    ? `${company.owner.name} (${company.owner.email})`
+                                    : '—'}
+                            </Field>
                             <Field label="Registered on">
                                 {formatCompanyDate(company.createdAt)}
+                            </Field>
+                            <Field label="Organization status">
+                                {company.organizationStatus ?? company.accountStatus}
                             </Field>
                             <Field label="Account status">
                                 {company.accountStatus}
@@ -380,8 +398,15 @@ export const CompanyDetailsPage = () => {
                             <p className="text-[10px] font-semibold uppercase tracking-wider text-[#64748b]">
                                 Description
                             </p>
-                            <p className="mt-1 text-sm leading-relaxed text-[#64748b]">
-                                No company description provided yet.
+                            <p
+                                className={`mt-1 text-sm leading-relaxed ${
+                                    company.description
+                                        ? 'text-[#334155]'
+                                        : 'text-[#64748b]'
+                                }`}
+                            >
+                                {company.description?.trim() ||
+                                    'No company description provided yet.'}
                             </p>
                         </div>
                     </Card>

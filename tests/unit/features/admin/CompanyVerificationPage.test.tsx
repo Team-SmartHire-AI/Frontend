@@ -104,10 +104,19 @@ const SAMPLE_RESPONSE = {
     companies: [
       {
         id: 'comp-1',
+        organizationId: 'org-1',
         name: 'Orbit Systems',
         email: 'hr@orbit.com',
         domain: 'orbit.com',
+        website: 'https://orbit.com',
+        description: 'Cloud infrastructure platform.',
+        owner: {
+          id: 'comp-1',
+          name: 'Orbit Owner',
+          email: 'owner@orbit.com',
+        },
         accountStatus: 'UNVERIFIED',
+        organizationStatus: 'PENDING',
         status: 'pending' as const,
         createdAt: '2026-02-01T10:00:00.000Z',
         updatedAt: '2026-02-01T10:00:00.000Z',
@@ -196,6 +205,16 @@ describe('CompanyVerificationPage and CompanyDetailsPage', () => {
     expect(
       await screen.findByRole('heading', { name: 'Orbit Systems' }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText('Cloud infrastructure platform.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Orbit Owner (owner@orbit.com)'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'orbit.com' })).toHaveAttribute(
+      'href',
+      'https://orbit.com',
+    );
   });
 
   it('supports blocking/unblocking, viewing jobs route, and deleting a company', async () => {
