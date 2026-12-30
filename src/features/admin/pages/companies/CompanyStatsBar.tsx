@@ -1,7 +1,7 @@
-import type { CompanyStats } from './companyVerification.data';
+import type { AdminCompanyStats } from '../../types/adminCompanies.types';
 
 interface CompanyStatsBarProps {
-    stats: CompanyStats;
+    stats: AdminCompanyStats;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');

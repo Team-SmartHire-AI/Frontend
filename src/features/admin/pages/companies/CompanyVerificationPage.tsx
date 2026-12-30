@@ -1,21 +1,30 @@
 import { useMemo, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useNavigate, useOutletContext } from 'react-router-dom';
+import { Button } from '../../../../components/ui';
+import { useAdminCompanies } from '../../hooks/useAdminCompanies';
 import {
     useAdminPageHeader,
     type AdminOutletContext,
 } from '../../hooks/useAdminPageHeader';
+import type {
+    AdminCompanyStats,
+    AdminCompanyTab,
+} from '../../types/adminCompanies.types';
+import { CompanyPagination } from './CompanyPagination';
 import { CompanyStatsBar } from './CompanyStatsBar';
 import { CompanyTable } from './CompanyTable';
+import { buildCompanyDetailsPath } from './companyDetails.data';
 import {
-    COMPANY_APPLICATIONS,
-    COMPANY_STATS,
-    STATUS_STYLES,
+    COMPANIES_PAGE_SIZE,
     filterCompaniesByTab,
-    type CompanyStats,
-    type CompanyTab,
+    paginateCompanies,
 } from './companyVerification.data';
 
-const TABS: { id: CompanyTab; label: string; count: (s: CompanyStats) => number }[] = [
+const TABS: {
+    id: AdminCompanyTab;
+    label: string;
+    count: (s: AdminCompanyStats) => number;
+}[] = [
     { id: 'all', label: 'All companies', count: (s) => s.total },
     { id: 'pending', label: 'Pending', count: (s) => s.pending },
     { id: 'verified', label: 'Verified', count: (s) => s.verified },
@@ -23,10 +32,15 @@ const TABS: { id: CompanyTab; label: string; count: (s: CompanyStats) => number 
 ];
 
 export const CompanyVerificationPage = () => {
-    const [activeTab, setActiveTab] = useState<CompanyTab>('pending');
-    const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(null);
+    const navigate = useNavigate();
+    const [activeTab, setActiveTab] = useState<AdminCompanyTab>('pending');
     const outletContext = useOutletContext<AdminOutletContext | null>();
     const searchQuery = outletContext?.searchQuery ?? '';
+    const filterKey = `${activeTab}::${searchQuery}`;
+    const [pagination, setPagination] = useState({ filterKey, page: 1 });
+
+    const { companies, stats, loading, unavailable, error, retryFetch } =
+        useAdminCompanies();
 
     useAdminPageHeader({
         title: 'Company verification',
@@ -35,61 +49,66 @@ export const CompanyVerificationPage = () => {
     });
 
     const visibleCompanies = useMemo(
-        () => filterCompaniesByTab(COMPANY_APPLICATIONS, activeTab, searchQuery),
-        [activeTab, searchQuery],
+        () => filterCompaniesByTab(companies, activeTab, searchQuery),
+        [companies, activeTab, searchQuery],
     );
 
-    const selectedCompany = useMemo(
-        () => COMPANY_APPLICATIONS.find((company) => company.id === selectedCompanyId) ?? null,
-        [selectedCompanyId],
+    const rawPage = pagination.filterKey === filterKey ? pagination.page : 1;
+    const paginated = useMemo(
+        () => paginateCompanies(visibleCompanies, rawPage, COMPANIES_PAGE_SIZE),
+        [visibleCompanies, rawPage],
     );
+
+    const handlePageChange = (page: number) => {
+        setPagination({ filterKey, page });
+    };
 
     const handleReview = (companyId: string) => {
-        setSelectedCompanyId(companyId);
+        navigate(buildCompanyDetailsPath(companyId));
     };
+
+    if (unavailable) {
+        return (
+            <div className="rounded-2xl border border-[#e6eaf3] bg-[#ffffff] p-8">
+                <p role="alert" className="text-sm font-medium text-[#101b35]">
+                    {error ??
+                        'Unable to load companies. Check your connection and try again.'}
+                </p>
+                <div className="mt-4">
+                    <Button
+                        type="button"
+                        variant="purple"
+                        size="md"
+                        onClick={retryFetch}
+                    >
+                        Retry
+                    </Button>
+                </div>
+            </div>
+        );
+    }
+
+    if (loading && companies.length === 0) {
+        return (
+            <div
+                role="status"
+                className="rounded-2xl border border-[#e6eaf3] bg-[#ffffff] p-8 text-sm text-[#64748b]"
+            >
+                Loading companies…
+            </div>
+        );
+    }
 
     return (
         <div className="space-y-6">
             <section>
                 <h2 className="text-xl font-bold text-[#101b35]">Company accounts</h2>
                 <p className="mt-1 text-xs text-[#64748b]">
-                    {COMPANY_STATS.total.toLocaleString()} companies · {COMPANY_STATS.pending} pending verification
+                    {stats.total.toLocaleString()} {stats.total === 1 ? 'company' : 'companies'} · {stats.pending} pending verification
                 </p>
             </section>
 
-            <CompanyStatsBar stats={COMPANY_STATS} />
-
-            {selectedCompany && (
-                <section
-                    aria-label="Selected company summary"
-                    className="flex flex-col justify-between gap-4 rounded-2xl border border-[#e6eaf3] bg-[#ffffff] p-5 shadow-sm sm:flex-row sm:items-center"
-                >
-                    <div className="space-y-1">
-                        <div className="flex items-center gap-2.5">
-                            <h3 className="text-sm font-bold text-[#101b35]">
-                                {selectedCompany.name}
-                            </h3>
-                            <span
-                                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium ${STATUS_STYLES[selectedCompany.status].className}`}
-                            >
-                                {STATUS_STYLES[selectedCompany.status].label}
-                            </span>
-                        </div>
-                        <p className="text-xs text-[#64748b]">
-                            {selectedCompany.domain} · Submitted {selectedCompany.submittedOn} ·{' '}
-                            {selectedCompany.documentCount} documents
-                        </p>
-                    </div>
-
-                    <button
-                        type="button"
-                        onClick={() => setSelectedCompanyId(null)}
-                        className="w-fit cursor-pointer rounded-lg border border-[#dce1eb] px-3 py-1.5 text-xs font-semibold text-[#101b35] transition-colors hover:bg-[#f3f5fa]"
-                    >
-                        Close
-                    </button>
-                </section>
-            )}
+            <CompanyStatsBar stats={stats} />
 
             <div>
                 <nav className="flex flex-wrap gap-8 border-b border-[#e6eaf3]" aria-label="Company status filter">
@@ -106,14 +125,31 @@ export const CompanyVerificationPage = () => {
                                         : 'border-transparent text-[#64748b] hover:text-[#101b35]'
                                     }`}
                             >
-                                {tab.label} ({tab.count(COMPANY_STATS).toLocaleString()})
+                                {tab.label} ({tab.count(stats).toLocaleString()})
                             </button>
                         );
                     })}
                 </nav>
             </div>
 
-            <CompanyTable companies={visibleCompanies} onReview={handleReview} />
+            <CompanyTable
+                companies={paginated.items}
+                emptyMessage={
+                    searchQuery.trim()
+                        ? 'No companies match your search.'
+                        : 'No companies in this view.'
+                }
+                onReview={handleReview}
+            />
+
+            <CompanyPagination
+                currentPage={paginated.currentPage}
+                totalPages={paginated.totalPages}
+                totalItems={paginated.totalItems}
+                startItem={paginated.startItem}
+                endItem={paginated.endItem}
+                onPageChange={handlePageChange}
+            />
         </div>
     );
 };

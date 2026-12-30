@@ -1,17 +1,24 @@
+import type { AdminCompany } from '../../types/adminCompanies.types';
 import {
+    formatCompanyDate,
+    getCompanyTint,
     STATUS_STYLES,
-    type CompanyApplication,
 } from './companyVerification.data';
 
 interface CompanyTableProps {
-    companies: readonly CompanyApplication[];
+    companies: readonly AdminCompany[];
+    emptyMessage?: string;
     onReview: (companyId: string) => void;
 }
 
 const GRID_COLS =
-    'grid grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)] items-center gap-4';
+    'grid grid-cols-[minmax(0,2.2fr)_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,0.8fr)] items-center gap-4';
 
-export const CompanyTable = ({ companies, onReview }: CompanyTableProps) => {
+export const CompanyTable = ({
+    companies,
+    emptyMessage = 'No companies in this view.',
+    onReview,
+}: CompanyTableProps) => {
     return (
         <div className="overflow-x-auto">
             <div className="min-w-[720px] space-y-2">
@@ -19,15 +26,15 @@ export const CompanyTable = ({ companies, onReview }: CompanyTableProps) => {
                     className={`${GRID_COLS} px-5 py-3 text-[10px] font-semibold uppercase tracking-wider text-[#64748b]`}
                 >
                     <span>Organization</span>
+                    <span>Contact</span>
                     <span>Submitted</span>
-                    <span>Documents</span>
                     <span>Status</span>
                     <span className="text-right">Action</span>
                 </div>
 
                 {companies.length === 0 && (
                     <div className="rounded-xl bg-[#ffffff] px-5 py-10 text-center text-sm text-[#64748b] shadow-sm">
-                        No companies in this view.
+                        {emptyMessage}
                     </div>
                 )}
 
@@ -42,19 +49,21 @@ export const CompanyTable = ({ companies, onReview }: CompanyTableProps) => {
                         >
                             <div className="flex min-w-0 items-center gap-3">
                                 <span
-                                    className="h-10 w-10 shrink-0 rounded-lg"
-                                    style={{ backgroundColor: company.logoTint }}
+                                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-[#101b35]"
+                                    style={{ backgroundColor: getCompanyTint(company.name) }}
                                     aria-hidden="true"
-                                />
+                                >
+                                    {company.name.slice(0, 2).toUpperCase()}
+                                </span>
                                 <div className="min-w-0">
                                     <p className="truncate text-sm font-semibold text-[#101b35]">{company.name}</p>
-                                    <p className="truncate text-[11px] text-[#64748b]">{company.domain}</p>
+                                    <p className="truncate text-[11px] text-[#64748b]">{company.domain || company.email}</p>
                                 </div>
                             </div>
 
-                            <span className="text-xs text-[#64748b]">{company.submittedOn}</span>
+                            <span className="truncate text-xs text-[#64748b]">{company.email}</span>
                             <span className="text-xs text-[#64748b]">
-                                {company.documentCount} documents
+                                {formatCompanyDate(company.createdAt)}
                             </span>
 
                             <span
