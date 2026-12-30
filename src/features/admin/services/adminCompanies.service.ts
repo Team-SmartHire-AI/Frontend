@@ -2,17 +2,19 @@ import axiosInstance from '../../../services/api/axios';
 import { API_ENDPOINTS } from '../../../services/api/endpoints';
 import type { ApiResponse } from '../../../types/api.types';
 import type {
+  AdminCompaniesQueryParams,
   AdminCompaniesResponseData,
   AdminCompany,
 } from '../types/adminCompanies.types';
 
 export const adminCompaniesService = {
   async getCompanies(
+    params?: AdminCompaniesQueryParams,
     signal?: AbortSignal,
   ): Promise<ApiResponse<AdminCompaniesResponseData>> {
     const response = await axiosInstance.get<
       ApiResponse<AdminCompaniesResponseData>
-    >(API_ENDPOINTS.ADMIN.COMPANIES, { signal });
+    >(API_ENDPOINTS.ADMIN.COMPANIES, { params, signal });
     return response.data;
   },
 

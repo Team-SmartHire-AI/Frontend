@@ -29,9 +29,12 @@ export {
   updateAdminProfileThunk,
 } from './store/adminProfileThunk';
 export type {
+  AdminCompaniesPagination,
+  AdminCompaniesQueryParams,
   AdminCompaniesResponseData,
   AdminCompaniesState,
   AdminCompany,
+  AdminCompanyOwner,
   AdminCompanyStats,
   AdminCompanyStatus,
   AdminCompanyTab,

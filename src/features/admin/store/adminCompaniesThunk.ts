@@ -2,7 +2,10 @@ import { createAsyncThunk } from '@reduxjs/toolkit';
 import { isAccessDenied } from '../../../services/api/refresh';
 import { logout } from '../../auth/store/authSlice';
 import { adminCompaniesService } from '../services/adminCompanies.service';
-import type { AdminCompaniesResponseData } from '../types/adminCompanies.types';
+import type {
+  AdminCompaniesQueryParams,
+  AdminCompaniesResponseData,
+} from '../types/adminCompanies.types';
 import { extractAdminErrorMessage } from './adminError';
 
 export interface AdminCompaniesThunkError {
@@ -12,11 +15,11 @@ export interface AdminCompaniesThunkError {
 
 export const fetchAdminCompaniesThunk = createAsyncThunk<
   AdminCompaniesResponseData,
-  void,
+  AdminCompaniesQueryParams | undefined,
   { rejectValue: AdminCompaniesThunkError }
->('adminCompanies/fetch', async (_, { dispatch, rejectWithValue, signal }) => {
+>('adminCompanies/fetch', async (params, { dispatch, rejectWithValue, signal }) => {
   try {
-    const response = await adminCompaniesService.getCompanies(signal);
+    const response = await adminCompaniesService.getCompanies(params, signal);
     return response.data;
   } catch (error) {
     if (isAccessDenied(error)) {

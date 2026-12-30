@@ -21,9 +21,17 @@ const EMPTY_STATS = {
   flagged: 0,
 };
 
+const EMPTY_PAGINATION = {
+  page: 1,
+  limit: 20,
+  total: 0,
+  totalPages: 1,
+};
+
 const initialState: AdminCompaniesState = {
   companies: [],
   stats: EMPTY_STATS,
+  pagination: EMPTY_PAGINATION,
   loading: false,
   unavailable: false,
   error: null,
@@ -44,14 +52,22 @@ const adminCompaniesSlice = createSlice({
         state.companies[index] = action.payload;
       } else {
         state.companies.unshift(action.payload);
+        state.pagination.total += 1;
+        state.stats = recomputeCompanyStats(state.companies);
       }
-      state.stats = recomputeCompanyStats(state.companies);
     },
     removeAdminCompany(state, action: PayloadAction<string>) {
+      const before = state.companies.length;
       state.companies = state.companies.filter(
         (company) => company.id !== action.payload,
       );
-      state.stats = recomputeCompanyStats(state.companies);
+      if (state.companies.length < before) {
+        state.pagination.total = Math.max(0, state.pagination.total - 1);
+        state.pagination.totalPages = Math.max(
+          1,
+          Math.ceil(state.pagination.total / state.pagination.limit),
+        );
+      }
     },
   },
   extraReducers: (builder) => {
@@ -65,10 +81,14 @@ const adminCompaniesSlice = createSlice({
         state.loading = false;
         state.companies = action.payload.companies;
         state.stats = action.payload.stats;
+        state.pagination = action.payload.pagination;
         state.unavailable = false;
         state.error = null;
       })
       .addCase(fetchAdminCompaniesThunk.rejected, (state, action) => {
+        if (action.meta.aborted) {
+          return;
+        }
         state.loading = false;
         state.unavailable = action.payload?.kind !== 'denied';
         state.error =

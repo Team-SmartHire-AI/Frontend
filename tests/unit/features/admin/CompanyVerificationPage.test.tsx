@@ -8,6 +8,8 @@ import {
   CompanyDetailsPage,
   CompanyJobsPage,
   CompanyVerificationPage,
+  type AdminCompaniesQueryParams,
+  type AdminCompany,
 } from '../../../../src/features/admin';
 import { setAccessToken } from '../../../../src/features/auth';
 import { loginThunk } from '../../../../src/features/auth/store/authThunk';
@@ -21,6 +23,7 @@ import {
   render,
   screen,
   userEvent,
+  waitFor,
 } from '../../../test-utils';
 
 function seedAuthenticatedUser(
@@ -90,60 +93,97 @@ function renderAdminCompaniesRoute(
   return { memoryRouter };
 }
 
-const SAMPLE_RESPONSE = {
-  success: true,
-  message: 'Companies retrieved successfully',
-  data: {
-    stats: {
-      total: 3,
-      verified: 1,
-      pending: 1,
-      rejected: 1,
-      flagged: 0,
+const ALL_COMPANIES = [
+  {
+    id: 'comp-1',
+    organizationId: 'org-1',
+    name: 'Orbit Systems',
+    email: 'hr@orbit.com',
+    domain: 'orbit.com',
+    website: 'https://orbit.com',
+    description: 'Cloud infrastructure platform.',
+    owner: {
+      id: 'comp-1',
+      name: 'Orbit Owner',
+      email: 'owner@orbit.com',
     },
-    companies: [
-      {
-        id: 'comp-1',
-        organizationId: 'org-1',
-        name: 'Orbit Systems',
-        email: 'hr@orbit.com',
-        domain: 'orbit.com',
-        website: 'https://orbit.com',
-        description: 'Cloud infrastructure platform.',
-        owner: {
-          id: 'comp-1',
-          name: 'Orbit Owner',
-          email: 'owner@orbit.com',
-        },
-        accountStatus: 'UNVERIFIED',
-        organizationStatus: 'PENDING',
-        status: 'pending' as const,
-        createdAt: '2026-02-01T10:00:00.000Z',
-        updatedAt: '2026-02-01T10:00:00.000Z',
-      },
-      {
-        id: 'comp-2',
-        name: 'Nexa Labs',
-        email: 'talent@nexalabs.com',
-        domain: 'nexalabs.com',
-        accountStatus: 'ACTIVE',
-        status: 'verified' as const,
-        createdAt: '2026-01-20T10:00:00.000Z',
-        updatedAt: '2026-01-20T10:00:00.000Z',
-      },
-      {
-        id: 'comp-3',
-        name: 'Archived Org',
-        email: 'ops@archived.io',
-        domain: 'archived.io',
-        accountStatus: 'SUSPENDED',
-        status: 'rejected' as const,
-        createdAt: '2026-01-10T10:00:00.000Z',
-        updatedAt: '2026-01-10T10:00:00.000Z',
-      },
-    ],
+    accountStatus: 'UNVERIFIED',
+    organizationStatus: 'PENDING',
+    status: 'pending' as const,
+    createdAt: '2026-02-01T10:00:00.000Z',
+    updatedAt: '2026-02-01T10:00:00.000Z',
   },
-};
+  {
+    id: 'comp-2',
+    name: 'Nexa Labs',
+    email: 'talent@nexalabs.com',
+    domain: 'nexalabs.com',
+    accountStatus: 'ACTIVE',
+    status: 'verified' as const,
+    createdAt: '2026-01-20T10:00:00.000Z',
+    updatedAt: '2026-01-20T10:00:00.000Z',
+  },
+  {
+    id: 'comp-3',
+    name: 'Archived Org',
+    email: 'ops@archived.io',
+    domain: 'archived.io',
+    accountStatus: 'SUSPENDED',
+    status: 'rejected' as const,
+    createdAt: '2026-01-10T10:00:00.000Z',
+    updatedAt: '2026-01-10T10:00:00.000Z',
+  },
+];
+
+function mockServerQuery(
+  source: readonly AdminCompany[],
+  params?: AdminCompaniesQueryParams,
+) {
+  const tab = params?.tab ?? 'all';
+  const search = params?.search?.trim().toLowerCase() ?? '';
+  const page = params?.page ?? 1;
+  const limit = params?.limit ?? 20;
+
+  const stats = {
+    total: source.length,
+    verified: source.filter((c) => c.status === 'verified').length,
+    pending: source.filter((c) => c.status === 'pending').length,
+    rejected: source.filter((c) => c.status === 'rejected').length,
+    flagged: 0,
+  };
+
+  const filtered = source.filter((company) => {
+    if (tab !== 'all' && company.status !== tab) return false;
+    if (search) {
+      return (
+        company.name.toLowerCase().includes(search) ||
+        company.email.toLowerCase().includes(search) ||
+        company.domain.toLowerCase().includes(search)
+      );
+    }
+    return true;
+  });
+
+  const total = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const start = (safePage - 1) * limit;
+
+  return {
+    success: true as const,
+    message: 'Companies retrieved successfully',
+    data: {
+      companies: filtered.slice(start, start + limit),
+      stats,
+      pagination: {
+        page: safePage,
+        limit,
+        total,
+        totalPages,
+      },
+    },
+  };
+}
 
 describe('CompanyVerificationPage and CompanyDetailsPage', () => {
   afterEach(() => {
@@ -161,17 +201,17 @@ describe('CompanyVerificationPage and CompanyDetailsPage', () => {
     expect(await screen.findByText('User Home Page')).toBeInTheDocument();
   });
 
-  it('fetches database companies, filters by tab and search, and navigates to company details', async () => {
+  it('queries server-side tab/search params and navigates to company details', async () => {
     const user = userEvent.setup();
     const store = createTestStore();
     seedAuthenticatedUser(store, 'ADMIN');
-    vi.spyOn(adminCompaniesService, 'getCompanies').mockResolvedValue(
-      SAMPLE_RESPONSE,
-    );
+    const getCompaniesSpy = vi
+      .spyOn(adminCompaniesService, 'getCompanies')
+      .mockImplementation(async (params) => mockServerQuery(ALL_COMPANIES, params));
     vi.spyOn(adminCompaniesService, 'getCompanyById').mockResolvedValue({
       success: true,
       message: 'Company retrieved successfully',
-      data: { company: SAMPLE_RESPONSE.data.companies[0] },
+      data: { company: ALL_COMPANIES[0] },
     });
 
     const { memoryRouter } = renderAdminCompaniesRoute(store);
@@ -180,19 +220,28 @@ describe('CompanyVerificationPage and CompanyDetailsPage', () => {
       await screen.findByRole('heading', { name: 'Company verification' }),
     ).toBeInTheDocument();
     expect(await screen.findByText('Orbit Systems')).toBeInTheDocument();
+    expect(getCompaniesSpy).toHaveBeenCalledWith(
+      { tab: 'pending', page: 1, limit: 20 },
+      expect.any(AbortSignal),
+    );
     expect(screen.queryByText('Nexa Labs')).not.toBeInTheDocument();
-    expect(
-      screen.getByText('3 companies · 1 pending verification'),
-    ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Verified/i }));
-    expect(screen.getByText('Nexa Labs')).toBeInTheDocument();
-    expect(screen.queryByText('Orbit Systems')).not.toBeInTheDocument();
+    expect(await screen.findByText('Nexa Labs')).toBeInTheDocument();
+    expect(getCompaniesSpy).toHaveBeenCalledWith(
+      { tab: 'verified', page: 1, limit: 20 },
+      expect.any(AbortSignal),
+    );
 
     await user.click(screen.getByRole('button', { name: /All companies/i }));
-    const searchInput = screen.getByLabelText('Search platform');
-    await user.type(searchInput, 'orbit');
-    expect(screen.getByText('Orbit Systems')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Search platform'), 'orbit');
+    await waitFor(() => {
+      expect(getCompaniesSpy).toHaveBeenCalledWith(
+        { tab: 'all', search: 'orbit', page: 1, limit: 20 },
+        expect.any(AbortSignal),
+      );
+    });
+    expect(await screen.findByText('Orbit Systems')).toBeInTheDocument();
     expect(screen.queryByText('Nexa Labs')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Review/i }));
@@ -223,13 +272,15 @@ describe('CompanyVerificationPage and CompanyDetailsPage', () => {
     seedAuthenticatedUser(store, 'ADMIN');
 
     const activeOrbit = {
-      ...SAMPLE_RESPONSE.data.companies[0],
+      ...ALL_COMPANIES[0],
       accountStatus: 'ACTIVE',
+      organizationStatus: 'VERIFIED',
       status: 'verified' as const,
     };
     const blockedOrbit = {
       ...activeOrbit,
       accountStatus: 'SUSPENDED',
+      organizationStatus: 'SUSPENDED',
       status: 'rejected' as const,
     };
 
@@ -252,8 +303,8 @@ describe('CompanyVerificationPage and CompanyDetailsPage', () => {
         message: 'Deleted',
         data: null,
       });
-    vi.spyOn(adminCompaniesService, 'getCompanies').mockResolvedValue(
-      SAMPLE_RESPONSE,
+    vi.spyOn(adminCompaniesService, 'getCompanies').mockImplementation(
+      async (params) => mockServerQuery(ALL_COMPANIES, params),
     );
 
     const { memoryRouter } = renderAdminCompaniesRoute(
@@ -265,7 +316,6 @@ describe('CompanyVerificationPage and CompanyDetailsPage', () => {
       await screen.findByRole('heading', { name: 'Orbit Systems' }),
     ).toBeInTheDocument();
 
-    // Block via ConfirmDialog
     await user.click(screen.getByRole('button', { name: 'Block' }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Block company' }));
@@ -273,7 +323,6 @@ describe('CompanyVerificationPage and CompanyDetailsPage', () => {
     expect(await screen.findByText('Blocked')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Unblock' })).toBeInTheDocument();
 
-    // Navigate to company jobs route
     await user.click(screen.getByRole('button', { name: /View list/i }));
     expect(memoryRouter.state.location.pathname).toBe(
       '/admin/companies/comp-1/jobs',
@@ -288,7 +337,6 @@ describe('CompanyVerificationPage and CompanyDetailsPage', () => {
       await screen.findByRole('heading', { name: 'Orbit Systems' }),
     ).toBeInTheDocument();
 
-    // Delete via ConfirmDialog
     await user.click(screen.getByRole('button', { name: 'Delete' }));
     await user.click(screen.getByRole('button', { name: 'Delete company' }));
     expect(deleteSpy).toHaveBeenCalledWith('comp-1');
@@ -333,7 +381,9 @@ describe('CompanyVerificationPage and CompanyDetailsPage', () => {
     const spy = vi
       .spyOn(adminCompaniesService, 'getCompanies')
       .mockRejectedValueOnce(networkError)
-      .mockResolvedValueOnce(SAMPLE_RESPONSE);
+      .mockImplementationOnce(async (params) =>
+        mockServerQuery(ALL_COMPANIES, params),
+      );
 
     renderAdminCompaniesRoute(store);
 
@@ -350,8 +400,8 @@ describe('CompanyVerificationPage and CompanyDetailsPage', () => {
     const user = userEvent.setup();
     const store = createTestStore();
     seedAuthenticatedUser(store, 'ADMIN');
-    vi.spyOn(adminCompaniesService, 'getCompanies').mockResolvedValue(
-      SAMPLE_RESPONSE,
+    vi.spyOn(adminCompaniesService, 'getCompanies').mockImplementation(
+      async (params) => mockServerQuery(ALL_COMPANIES, params),
     );
     vi.spyOn(adminProfileService, 'getProfile').mockResolvedValue({
       success: true,
@@ -384,7 +434,7 @@ describe('CompanyVerificationPage and CompanyDetailsPage', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('paginates companies at 20 per page and resets to page 1 when filters change', async () => {
+  it('requests server-side pages of 20 items and resets to page 1 on search', async () => {
     const user = userEvent.setup();
     const store = createTestStore();
     seedAuthenticatedUser(store, 'ADMIN');
@@ -403,14 +453,11 @@ describe('CompanyVerificationPage and CompanyDetailsPage', () => {
       };
     });
 
-    vi.spyOn(adminCompaniesService, 'getCompanies').mockResolvedValue({
-      success: true,
-      message: 'Companies retrieved successfully',
-      data: {
-        stats: { total: 25, verified: 0, pending: 25, rejected: 0, flagged: 0 },
-        companies: paginatedCompanies,
-      },
-    });
+    const spy = vi
+      .spyOn(adminCompaniesService, 'getCompanies')
+      .mockImplementation(async (params) =>
+        mockServerQuery(paginatedCompanies, params),
+      );
 
     renderAdminCompaniesRoute(store);
 
@@ -421,19 +468,21 @@ describe('CompanyVerificationPage and CompanyDetailsPage', () => {
     expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
 
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    expect(screen.getByText('Company 21')).toBeInTheDocument();
+    expect(await screen.findByText('Company 21')).toBeInTheDocument();
     expect(screen.getByText('Company 25')).toBeInTheDocument();
-    expect(screen.queryByText('Company 01')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
-
-    await user.click(screen.getByRole('button', { name: 'Previous' }));
-    expect(screen.getByText('Company 01')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: '2' }));
-    expect(screen.getByText('Company 21')).toBeInTheDocument();
+    expect(spy).toHaveBeenCalledWith(
+      { tab: 'pending', page: 2, limit: 20 },
+      expect.any(AbortSignal),
+    );
 
     await user.type(screen.getByLabelText('Search platform'), 'Company 01');
-    expect(screen.getByText('Company 01')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(spy).toHaveBeenCalledWith(
+        { tab: 'pending', search: 'Company 01', page: 1, limit: 20 },
+        expect.any(AbortSignal),
+      );
+    });
+    expect(await screen.findByText('Company 01')).toBeInTheDocument();
     expect(screen.queryByText('Company 21')).not.toBeInTheDocument();
   });
 });

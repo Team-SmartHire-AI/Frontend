@@ -1,8 +1,6 @@
-import type {
-  AdminCompany,
-  AdminCompanyStatus,
-  AdminCompanyTab,
-} from '../../types/adminCompanies.types';
+import type { AdminCompanyStatus } from '../../types/adminCompanies.types';
+
+export const COMPANIES_PAGE_SIZE = 20;
 
 const LOGO_TINTS = [
   '#eeedff',
@@ -43,38 +41,6 @@ export const formatCompanyDate = (dateIso: string): string => {
   });
 };
 
-export const COMPANIES_PAGE_SIZE = 20;
-
-export interface PaginatedCompaniesResult {
-  items: AdminCompany[];
-  currentPage: number;
-  totalPages: number;
-  totalItems: number;
-  startItem: number;
-  endItem: number;
-}
-
-export const paginateCompanies = (
-  companies: readonly AdminCompany[],
-  page: number,
-  pageSize = COMPANIES_PAGE_SIZE,
-): PaginatedCompaniesResult => {
-  const totalItems = companies.length;
-  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-  const currentPage = Math.min(Math.max(1, page), totalPages);
-  const startIndex = (currentPage - 1) * pageSize;
-  const items = companies.slice(startIndex, startIndex + pageSize);
-
-  return {
-    items,
-    currentPage,
-    totalPages,
-    totalItems,
-    startItem: totalItems === 0 ? 0 : startIndex + 1,
-    endItem: startIndex + items.length,
-  };
-};
-
 export const getPaginationRange = (
   currentPage: number,
   totalPages: number,
@@ -99,38 +65,4 @@ export const getPaginationRange = (
   pages.push(totalPages);
 
   return pages;
-};
-
-export const filterCompaniesByTab = (
-  companies: readonly AdminCompany[],
-  tab: AdminCompanyTab,
-  searchQuery = '',
-): AdminCompany[] => {
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-  const byTab = (() => {
-    switch (tab) {
-      case 'pending':
-        // Flagged companies still await a decision, so they stay in the pending tab.
-        return companies.filter(
-          (c) => c.status === 'pending' || c.status === 'flagged',
-        );
-      case 'verified':
-        return companies.filter((c) => c.status === 'verified');
-      case 'rejected':
-        return companies.filter((c) => c.status === 'rejected');
-      default:
-        return [...companies];
-    }
-  })();
-
-  if (!normalizedQuery) {
-    return byTab;
-  }
-
-  return byTab.filter(
-    (company) =>
-      company.name.toLowerCase().includes(normalizedQuery) ||
-      company.email.toLowerCase().includes(normalizedQuery) ||
-      company.domain.toLowerCase().includes(normalizedQuery),
-  );
 };

@@ -31,14 +31,30 @@ export interface AdminCompanyStats {
   flagged: number;
 }
 
+export interface AdminCompaniesPagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface AdminCompaniesQueryParams {
+  tab?: AdminCompanyTab;
+  search?: string;
+  page?: number;
+  limit?: number;
+}
+
 export interface AdminCompaniesResponseData {
   companies: AdminCompany[];
   stats: AdminCompanyStats;
+  pagination: AdminCompaniesPagination;
 }
 
 export interface AdminCompaniesState {
   companies: AdminCompany[];
   stats: AdminCompanyStats;
+  pagination: AdminCompaniesPagination;
   loading: boolean;
   unavailable: boolean;
   error: string | null;

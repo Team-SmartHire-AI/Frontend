@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { Button } from '../../../../components/ui';
 import { useAdminCompanies } from '../../hooks/useAdminCompanies';
@@ -14,11 +14,9 @@ import { CompanyPagination } from './CompanyPagination';
 import { CompanyStatsBar } from './CompanyStatsBar';
 import { CompanyTable } from './CompanyTable';
 import { buildCompanyDetailsPath } from './companyDetails.data';
-import {
-    COMPANIES_PAGE_SIZE,
-    filterCompaniesByTab,
-    paginateCompanies,
-} from './companyVerification.data';
+import { COMPANIES_PAGE_SIZE } from './companyVerification.data';
+
+const SEARCH_DEBOUNCE_MS = 250;
 
 const TABS: {
     id: AdminCompanyTab;
@@ -35,12 +33,31 @@ export const CompanyVerificationPage = () => {
     const navigate = useNavigate();
     const [activeTab, setActiveTab] = useState<AdminCompanyTab>('pending');
     const outletContext = useOutletContext<AdminOutletContext | null>();
-    const searchQuery = outletContext?.searchQuery ?? '';
-    const filterKey = `${activeTab}::${searchQuery}`;
-    const [pagination, setPagination] = useState({ filterKey, page: 1 });
+    const rawSearch = (outletContext?.searchQuery ?? '').trim();
+    const [debouncedSearch, setDebouncedSearch] = useState(rawSearch);
 
-    const { companies, stats, loading, unavailable, error, retryFetch } =
-        useAdminCompanies();
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            setDebouncedSearch(rawSearch);
+        }, SEARCH_DEBOUNCE_MS);
+        return () => window.clearTimeout(timer);
+    }, [rawSearch]);
+
+    const filterKey = `${activeTab}::${debouncedSearch}`;
+    const [pageState, setPageState] = useState({ filterKey, page: 1 });
+    const requestedPage = pageState.filterKey === filterKey ? pageState.page : 1;
+
+    const { companies, stats, pagination, loading, unavailable, error, retryFetch } =
+        useAdminCompanies({
+            tab: activeTab,
+            search: debouncedSearch || undefined,
+            page: requestedPage,
+            limit: COMPANIES_PAGE_SIZE,
+        });
+
+    const handlePageChange = (page: number) => {
+        setPageState({ filterKey, page });
+    };
 
     useAdminPageHeader({
         title: 'Company verification',
@@ -48,24 +65,21 @@ export const CompanyVerificationPage = () => {
         searchPlaceholder: 'Search platform...',
     });
 
-    const visibleCompanies = useMemo(
-        () => filterCompaniesByTab(companies, activeTab, searchQuery),
-        [companies, activeTab, searchQuery],
-    );
-
-    const rawPage = pagination.filterKey === filterKey ? pagination.page : 1;
-    const paginated = useMemo(
-        () => paginateCompanies(visibleCompanies, rawPage, COMPANIES_PAGE_SIZE),
-        [visibleCompanies, rawPage],
-    );
-
-    const handlePageChange = (page: number) => {
-        setPagination({ filterKey, page });
-    };
-
     const handleReview = (companyId: string) => {
         navigate(buildCompanyDetailsPath(companyId));
     };
+
+    const startItem =
+        pagination.total === 0
+            ? 0
+            : (pagination.page - 1) * pagination.limit + 1;
+    const endItem =
+        pagination.total === 0
+            ? 0
+            : Math.min(
+                  pagination.total,
+                  (pagination.page - 1) * pagination.limit + companies.length,
+              );
 
     if (unavailable) {
         return (
@@ -132,22 +146,24 @@ export const CompanyVerificationPage = () => {
                 </nav>
             </div>
 
-            <CompanyTable
-                companies={paginated.items}
-                emptyMessage={
-                    searchQuery.trim()
-                        ? 'No companies match your search.'
-                        : 'No companies in this view.'
-                }
-                onReview={handleReview}
-            />
+            <div className={loading ? 'opacity-60 transition-opacity' : undefined}>
+                <CompanyTable
+                    companies={companies}
+                    emptyMessage={
+                        debouncedSearch
+                            ? 'No companies match your search.'
+                            : 'No companies in this view.'
+                    }
+                    onReview={handleReview}
+                />
+            </div>
 
             <CompanyPagination
-                currentPage={paginated.currentPage}
-                totalPages={paginated.totalPages}
-                totalItems={paginated.totalItems}
-                startItem={paginated.startItem}
-                endItem={paginated.endItem}
+                currentPage={pagination.page}
+                totalPages={pagination.totalPages}
+                totalItems={pagination.total}
+                startItem={startItem}
+                endItem={endItem}
                 onPageChange={handlePageChange}
             />
         </div>
