@@ -1,8 +1,10 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import { isAxiosError } from 'axios';
 import { isAccessDenied } from '../../../services/api/refresh';
+import { sessionSignal } from '../../../services/api/session';
 import type { NormalizedApiError } from '../../../services/api/types/axios.types';
 import type { ApiErrorResponse } from '../../../types/api.types';
+import type { AuthUser } from '../../auth/types/auth.types';
 import { logout } from '../../auth/store/authSlice';
 import {
   organizationProfileService,
@@ -10,18 +12,45 @@ import {
 } from '../services/organizationProfile.service';
 import type {
   OrganizationProfile,
+  OrganizationProfileState,
   SaveOrganizationProfilePayload,
   UpdateOrganizationProfilePayload,
 } from '../types/organization.types';
 
 export interface OrganizationProfileThunkError {
   message: string;
-  kind: 'denied' | 'unavailable' | 'validation';
+  kind: 'denied' | 'unavailable' | 'validation' | 'cancelled';
 }
 
 export interface OrganizationProfileSuccessResult {
   profile: OrganizationProfile | null;
   message: string | null;
+  ownerUserId: string | null;
+  sessionGeneration: number;
+}
+
+interface ThunkRootState {
+  auth: { user: AuthUser | null };
+  organizationProfile: OrganizationProfileState;
+}
+
+function combineAbortSignals(
+  thunkSignal: AbortSignal,
+  activeSessionSignal: AbortSignal,
+): AbortSignal {
+  if (typeof AbortSignal.any === 'function') {
+    return AbortSignal.any([thunkSignal, activeSessionSignal]);
+  }
+
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (thunkSignal.aborted || activeSessionSignal.aborted) {
+    controller.abort();
+    return controller.signal;
+  }
+  thunkSignal.addEventListener('abort', abort, { once: true });
+  activeSessionSignal.addEventListener('abort', abort, { once: true });
+  return controller.signal;
 }
 
 function isNormalizedApiError(error: unknown): error is NormalizedApiError {
@@ -34,6 +63,16 @@ function isNormalizedApiError(error: unknown): error is NormalizedApiError {
     typeof candidate.message === 'string' &&
     typeof candidate.isCancelled === 'boolean'
   );
+}
+
+function isCancelledRequest(
+  error: unknown,
+  combinedSignal: AbortSignal,
+): boolean {
+  if (combinedSignal.aborted) return true;
+  if (isNormalizedApiError(error) && error.isCancelled) return true;
+  if (isAxiosError(error) && error.code === 'ERR_CANCELED') return true;
+  return false;
 }
 
 function isNotFoundError(error: unknown): boolean {
@@ -86,21 +125,50 @@ function extractErrorMessage(error: unknown, fallbackMessage: string): string {
 export const fetchOrganizationProfileThunk = createAsyncThunk<
   OrganizationProfileSuccessResult,
   void,
-  { rejectValue: OrganizationProfileThunkError }
+  { state: ThunkRootState; rejectValue: OrganizationProfileThunkError }
 >(
   'organizationProfile/fetch',
-  async (_, { dispatch, rejectWithValue, signal }) => {
+  async (_, { dispatch, getState, rejectWithValue, signal }) => {
+    const initialGeneration = getState().organizationProfile.sessionGeneration;
+    const ownerUserId = getState().auth.user?.id ?? null;
+    const activeSessionSignal = sessionSignal();
+    const requestSignal = combineAbortSignals(signal, activeSessionSignal);
+
     try {
-      const response = await organizationProfileService.getProfile(signal);
+      const response = await organizationProfileService.getProfile(requestSignal);
+      if (
+        requestSignal.aborted ||
+        getState().organizationProfile.sessionGeneration !== initialGeneration
+      ) {
+        return rejectWithValue({
+          message: 'Session changed.',
+          kind: 'cancelled',
+        });
+      }
+
       return {
         profile: unwrapOrganizationProfile(response.data),
         message: response.message ?? null,
+        ownerUserId,
+        sessionGeneration: initialGeneration,
       };
     } catch (error) {
+      if (
+        isCancelledRequest(error, requestSignal) ||
+        getState().organizationProfile.sessionGeneration !== initialGeneration
+      ) {
+        return rejectWithValue({
+          message: 'Request cancelled.',
+          kind: 'cancelled',
+        });
+      }
+
       if (isNotFoundError(error)) {
         return {
           profile: null,
           message: null,
+          ownerUserId,
+          sessionGeneration: initialGeneration,
         };
       }
 
@@ -126,17 +194,47 @@ export const fetchOrganizationProfileThunk = createAsyncThunk<
 export const createOrganizationProfileThunk = createAsyncThunk<
   OrganizationProfileSuccessResult,
   SaveOrganizationProfilePayload,
-  { rejectValue: OrganizationProfileThunkError }
+  { state: ThunkRootState; rejectValue: OrganizationProfileThunkError }
 >(
   'organizationProfile/create',
-  async (payload, { dispatch, rejectWithValue }) => {
+  async (payload, { dispatch, getState, rejectWithValue, signal }) => {
+    const initialGeneration = getState().organizationProfile.sessionGeneration;
+    const ownerUserId = getState().auth.user?.id ?? null;
+    const activeSessionSignal = sessionSignal();
+    const requestSignal = combineAbortSignals(signal, activeSessionSignal);
+
     try {
-      const response = await organizationProfileService.createProfile(payload);
+      const response = await organizationProfileService.createProfile(
+        payload,
+        requestSignal,
+      );
+      if (
+        requestSignal.aborted ||
+        getState().organizationProfile.sessionGeneration !== initialGeneration
+      ) {
+        return rejectWithValue({
+          message: 'Session changed.',
+          kind: 'cancelled',
+        });
+      }
+
       return {
         profile: unwrapOrganizationProfile(response.data),
         message: response.message ?? 'Organization profile created successfully.',
+        ownerUserId,
+        sessionGeneration: initialGeneration,
       };
     } catch (error) {
+      if (
+        isCancelledRequest(error, requestSignal) ||
+        getState().organizationProfile.sessionGeneration !== initialGeneration
+      ) {
+        return rejectWithValue({
+          message: 'Request cancelled.',
+          kind: 'cancelled',
+        });
+      }
+
       if (isAccessDenied(error)) {
         dispatch(logout());
         return rejectWithValue({
@@ -159,17 +257,47 @@ export const createOrganizationProfileThunk = createAsyncThunk<
 export const updateOrganizationProfileThunk = createAsyncThunk<
   OrganizationProfileSuccessResult,
   UpdateOrganizationProfilePayload,
-  { rejectValue: OrganizationProfileThunkError }
+  { state: ThunkRootState; rejectValue: OrganizationProfileThunkError }
 >(
   'organizationProfile/update',
-  async (payload, { dispatch, rejectWithValue }) => {
+  async (payload, { dispatch, getState, rejectWithValue, signal }) => {
+    const initialGeneration = getState().organizationProfile.sessionGeneration;
+    const ownerUserId = getState().auth.user?.id ?? null;
+    const activeSessionSignal = sessionSignal();
+    const requestSignal = combineAbortSignals(signal, activeSessionSignal);
+
     try {
-      const response = await organizationProfileService.updateProfile(payload);
+      const response = await organizationProfileService.updateProfile(
+        payload,
+        requestSignal,
+      );
+      if (
+        requestSignal.aborted ||
+        getState().organizationProfile.sessionGeneration !== initialGeneration
+      ) {
+        return rejectWithValue({
+          message: 'Session changed.',
+          kind: 'cancelled',
+        });
+      }
+
       return {
         profile: unwrapOrganizationProfile(response.data),
         message: response.message ?? 'Organization profile updated successfully.',
+        ownerUserId,
+        sessionGeneration: initialGeneration,
       };
     } catch (error) {
+      if (
+        isCancelledRequest(error, requestSignal) ||
+        getState().organizationProfile.sessionGeneration !== initialGeneration
+      ) {
+        return rejectWithValue({
+          message: 'Request cancelled.',
+          kind: 'cancelled',
+        });
+      }
+
       if (isAccessDenied(error)) {
         dispatch(logout());
         return rejectWithValue({

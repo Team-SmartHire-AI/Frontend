@@ -109,6 +109,7 @@ describe('OrganizationProfilePage', () => {
 
     expect(mockedService.updateProfile).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Nexa Labs Global' }),
+      expect.any(AbortSignal),
     );
     expect(
       await screen.findByText('Organization details saved on server.'),

@@ -35,19 +35,21 @@ export const organizationProfileService = {
 
   async createProfile(
     payload: SaveOrganizationProfilePayload,
+    signal?: AbortSignal,
   ): Promise<ApiResponse<RawOrganizationProfileData>> {
     const response = await axiosInstance.post<
       ApiResponse<RawOrganizationProfileData>
-    >(API_ENDPOINTS.ORGANIZATION.PROFILE, payload);
+    >(API_ENDPOINTS.ORGANIZATION.PROFILE, payload, { signal });
     return response.data;
   },
 
   async updateProfile(
     payload: UpdateOrganizationProfilePayload,
+    signal?: AbortSignal,
   ): Promise<ApiResponse<RawOrganizationProfileData>> {
     const response = await axiosInstance.patch<
       ApiResponse<RawOrganizationProfileData>
-    >(API_ENDPOINTS.ORGANIZATION.PROFILE, payload);
+    >(API_ENDPOINTS.ORGANIZATION.PROFILE, payload, { signal });
     return response.data;
   },
 };

@@ -45,10 +45,13 @@ export interface OrganizationProfileResponseData {
 
 export interface OrganizationProfileState {
   profile: OrganizationProfile | null;
+  ownerUserId: string | null;
   verified: boolean;
   unavailable: boolean;
   loading: boolean;
   saving: boolean;
   error: string | null;
   successMessage: string | null;
+  activeRequestId: string | null;
+  sessionGeneration: number;
 }
