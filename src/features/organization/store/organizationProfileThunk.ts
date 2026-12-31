@@ -12,6 +12,8 @@ import {
 } from '../services/organizationProfile.service';
 import type {
   OrganizationProfile,
+  OrganizationProfileFieldErrorKey,
+  OrganizationProfileFieldErrors,
   OrganizationProfileState,
   SaveOrganizationProfilePayload,
   UpdateOrganizationProfilePayload,
@@ -20,6 +22,7 @@ import type {
 export interface OrganizationProfileThunkError {
   message: string;
   kind: 'denied' | 'unavailable' | 'validation' | 'cancelled';
+  fieldErrors?: OrganizationProfileFieldErrors;
 }
 
 export interface OrganizationProfileSuccessResult {
@@ -83,6 +86,68 @@ function isNotFoundError(error: unknown): boolean {
     return error.response?.status === 404;
   }
   return false;
+}
+
+const KNOWN_FORM_FIELDS = new Set<OrganizationProfileFieldErrorKey>([
+  'name',
+  'shortDescription',
+  'location',
+  'industry',
+  'employeeCount',
+  'websiteUrl',
+  'tags',
+  'about',
+  'tagInput',
+]);
+
+function normalizeFieldKey(
+  rawPath?: string,
+): OrganizationProfileFieldErrorKey | null {
+  if (!rawPath) return null;
+  const withoutLocation = rawPath.replace(/^body\./, '');
+  const rootKey = withoutLocation.split('.')[0];
+  if (rootKey === 'tags') return 'tagInput';
+  if (KNOWN_FORM_FIELDS.has(rootKey as OrganizationProfileFieldErrorKey)) {
+    return rootKey as OrganizationProfileFieldErrorKey;
+  }
+  return null;
+}
+
+function getApiErrorData(error: unknown): ApiErrorResponse | undefined {
+  if (isNormalizedApiError(error)) {
+    return error.data;
+  }
+  if (isAxiosError<ApiErrorResponse>(error)) {
+    return error.response?.data;
+  }
+  return undefined;
+}
+
+function extractFieldErrors(error: unknown): OrganizationProfileFieldErrors {
+  const apiError = getApiErrorData(error);
+  const fieldErrors: OrganizationProfileFieldErrors = {};
+
+  if (Array.isArray(apiError?.error?.details)) {
+    for (const detail of apiError.error.details) {
+      const rawPath =
+        detail.path ?? (detail as { field?: string }).field;
+      const key = normalizeFieldKey(rawPath);
+      if (key && !fieldErrors[key] && typeof detail.message === 'string') {
+        fieldErrors[key] = detail.message;
+      }
+    }
+  }
+
+  if (apiError?.errors && typeof apiError.errors === 'object') {
+    for (const [rawKey, messages] of Object.entries(apiError.errors)) {
+      const key = normalizeFieldKey(rawKey);
+      if (key && !fieldErrors[key] && Array.isArray(messages) && messages[0]) {
+        fieldErrors[key] = messages[0];
+      }
+    }
+  }
+
+  return fieldErrors;
 }
 
 function extractValidationDetailMessage(
@@ -249,6 +314,7 @@ export const createOrganizationProfileThunk = createAsyncThunk<
           'Failed to create organization profile.',
         ),
         kind: 'validation',
+        fieldErrors: extractFieldErrors(error),
       });
     }
   },
@@ -312,6 +378,7 @@ export const updateOrganizationProfileThunk = createAsyncThunk<
           'Failed to update organization profile.',
         ),
         kind: 'validation',
+        fieldErrors: extractFieldErrors(error),
       });
     }
   },

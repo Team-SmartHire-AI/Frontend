@@ -170,6 +170,8 @@ describe('organizationProfileSlice session guards', () => {
           loading: false,
           saving: false,
           error: null,
+          saveError: null,
+          fieldErrors: {},
           successMessage: null,
           activeRequestId: null,
           sessionGeneration: 0,

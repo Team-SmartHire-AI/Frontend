@@ -43,6 +43,14 @@ export interface OrganizationProfileResponseData {
   profile: OrganizationProfile | null;
 }
 
+export type OrganizationProfileFieldErrorKey =
+  | keyof OrganizationProfileFormValues
+  | 'tagInput';
+
+export type OrganizationProfileFieldErrors = Partial<
+  Record<OrganizationProfileFieldErrorKey, string>
+>;
+
 export interface OrganizationProfileState {
   profile: OrganizationProfile | null;
   ownerUserId: string | null;
@@ -51,6 +59,8 @@ export interface OrganizationProfileState {
   loading: boolean;
   saving: boolean;
   error: string | null;
+  saveError: string | null;
+  fieldErrors: OrganizationProfileFieldErrors;
   successMessage: string | null;
   activeRequestId: string | null;
   sessionGeneration: number;

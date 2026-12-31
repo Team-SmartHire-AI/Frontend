@@ -2,6 +2,7 @@ import { useCallback, useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '../../../store/hooks';
 import {
   clearOrganizationProfileError,
+  clearOrganizationProfileSaveError,
   clearOrganizationProfileSuccess,
 } from '../store/organizationProfileSlice';
 import {
@@ -29,6 +30,8 @@ export const useOrganizationProfile = ({
     loading,
     saving,
     error,
+    saveError,
+    fieldErrors,
     successMessage,
   } = useAppSelector((state) => state.organizationProfile);
 
@@ -82,6 +85,10 @@ export const useOrganizationProfile = ({
     dispatch(clearOrganizationProfileError());
   }, [dispatch]);
 
+  const clearSaveError = useCallback(() => {
+    dispatch(clearOrganizationProfileSaveError());
+  }, [dispatch]);
+
   const clearSuccess = useCallback(() => {
     dispatch(clearOrganizationProfileSuccess());
   }, [dispatch]);
@@ -93,10 +100,13 @@ export const useOrganizationProfile = ({
     loading,
     saving,
     error,
+    saveError,
+    fieldErrors,
     successMessage,
     retryFetch,
     saveProfile,
     clearError,
+    clearSaveError,
     clearSuccess,
   };
 };

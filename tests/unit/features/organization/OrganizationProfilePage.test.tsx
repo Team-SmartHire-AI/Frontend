@@ -1,5 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -117,6 +117,74 @@ describe('OrganizationProfilePage', () => {
     expect(
       screen.getByRole('heading', { name: 'Nexa Labs Global' }),
     ).toBeInTheDocument();
+  });
+
+  it('displays API save and field validation errors inside the modal instead of behind it', async () => {
+    const user = userEvent.setup();
+    mockedService.getProfile.mockResolvedValue({
+      success: true,
+      message: 'Fetched',
+      data: { profile: baseProfile },
+    });
+    mockedService.updateProfile.mockRejectedValue({
+      kind: 'validation',
+      status: 400,
+      message: 'Validation failed',
+      isCancelled: false,
+      data: {
+        success: false,
+        message: 'Validation failed',
+        error: {
+          code: 'VALIDATION_ERROR',
+          details: [
+            {
+              location: 'body',
+              path: 'websiteUrl',
+              message: 'Website URL is blocked by policy',
+            },
+            {
+              location: 'body',
+              path: 'name',
+              message: 'Company name is already reserved',
+            },
+          ],
+        },
+      },
+    });
+
+    renderWithStore(<OrganizationProfilePage />);
+
+    await user.click(
+      await screen.findByRole('button', { name: /edit profile/i }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByText('Company name is already reserved'),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('Website URL is blocked by policy'),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('Company name is already reserved'),
+    ).toBeVisible();
+  });
+
+  it('scrolls to and focuses the first error field when validation fails on submit', async () => {
+    const user = userEvent.setup();
+    const scrollIntoViewMock = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoViewMock;
+
+    renderWithStore(<OrganizationProfilePage profile={null} />);
+
+    await user.click(screen.getByRole('button', { name: 'Set up profile' }));
+    await user.click(screen.getByRole('button', { name: 'Save profile' }));
+
+    await vi.waitFor(() => {
+      expect(scrollIntoViewMock).toHaveBeenCalled();
+    });
+    expect(screen.getByLabelText(/company name/i)).toHaveFocus();
   });
 
   it('validates required and whitespace-only fields in setup modal', async () => {

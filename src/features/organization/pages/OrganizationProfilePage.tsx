@@ -71,10 +71,12 @@ export const OrganizationProfilePage = ({
     loading,
     saving,
     error,
+    fieldErrors,
     successMessage,
     retryFetch,
     saveProfile,
     clearError,
+    clearSaveError,
     clearSuccess,
   } = useOrganizationProfile({ skipInitialFetch: isPropMode });
 
@@ -495,7 +497,11 @@ export const OrganizationProfilePage = ({
           isOpen={isProfileModalOpen}
           initialProfile={profileData}
           saving={saving}
-          onClose={() => setIsProfileModalOpen(false)}
+          fieldErrors={fieldErrors}
+          onClose={() => {
+            clearSaveError();
+            setIsProfileModalOpen(false);
+          }}
           onSave={handleSaveProfile}
         />
       )}

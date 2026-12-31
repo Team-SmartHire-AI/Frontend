@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Plus, X } from 'lucide-react';
 import { RichTextEditor } from '../../../components/ui';
 import { isRichTextEmpty, sanitizeRichTextHtml } from '../../../utils/richText';
 import type {
   OrganizationProfile,
+  OrganizationProfileFieldErrorKey,
+  OrganizationProfileFieldErrors,
   OrganizationProfileFormValues,
 } from '../types/organization.types';
 
@@ -12,13 +14,12 @@ interface OrganizationProfileModalProps {
   isOpen: boolean;
   initialProfile: OrganizationProfile | null;
   saving?: boolean;
+  fieldErrors?: OrganizationProfileFieldErrors;
   onClose: () => void;
   onSave: (values: OrganizationProfileFormValues) => void | Promise<void>;
 }
 
-type FieldErrors = Partial<
-  Record<keyof OrganizationProfileFormValues | 'tagInput', string>
->;
+type FieldErrors = Partial<Record<OrganizationProfileFieldErrorKey, string>>;
 
 function isValidHttpUrl(value: string): boolean {
   try {
@@ -33,6 +34,7 @@ export const OrganizationProfileModal = ({
   isOpen,
   initialProfile,
   saving = false,
+  fieldErrors: apiFieldErrors = {},
   onClose,
   onSave,
 }: OrganizationProfileModalProps) => {
@@ -53,14 +55,63 @@ export const OrganizationProfileModal = ({
   const [tags, setTags] = useState<string[]>(initialProfile?.tags ?? []);
   const [tagInput, setTagInput] = useState('');
   const [about, setAbout] = useState(initialProfile?.about ?? '');
-  const [errors, setErrors] = useState<FieldErrors>({});
+  const [localErrors, setLocalErrors] = useState<FieldErrors>({});
+  const [dismissedApiFields, setDismissedApiFields] = useState<
+    Set<OrganizationProfileFieldErrorKey>
+  >(new Set());
+
+  const formRef = useRef<HTMLFormElement | null>(null);
+
+  const scrollToFirstError = useCallback(() => {
+    const form = formRef.current;
+    if (!form) return;
+
+    const firstAlert = form.querySelector<HTMLElement>('[role="alert"]');
+    if (!firstAlert) return;
+
+    const container = firstAlert.parentElement;
+    const input = container?.querySelector<HTMLElement>('input');
+    const target = input ?? firstAlert;
+
+    if (typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    if (input instanceof HTMLInputElement) {
+      input.focus({ preventScroll: true });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (Object.keys(apiFieldErrors).length === 0) return;
+    const frameId = requestAnimationFrame(() => {
+      scrollToFirstError();
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, [apiFieldErrors, isOpen, scrollToFirstError]);
 
   if (!isOpen) return null;
 
   const isEditing = Boolean(initialProfile);
 
+  const activeApiErrors: FieldErrors = {};
+  for (const [key, msg] of Object.entries(apiFieldErrors) as Array<
+    [OrganizationProfileFieldErrorKey, string | undefined]
+  >) {
+    if (msg && !dismissedApiFields.has(key)) {
+      activeApiErrors[key] = msg;
+    }
+  }
+  const errors: FieldErrors = { ...activeApiErrors, ...localErrors };
+
   const clearFieldError = (field: keyof FieldErrors) => {
-    setErrors((prev) => {
+    setDismissedApiFields((prev) => {
+      if (prev.has(field)) return prev;
+      const next = new Set(prev);
+      next.add(field);
+      return next;
+    });
+    setLocalErrors((prev) => {
       if (!prev[field]) return prev;
       const next = { ...prev };
       delete next[field];
@@ -70,7 +121,7 @@ export const OrganizationProfileModal = ({
 
   const handleAddTag = () => {
     if (tagInput.length > 0 && tagInput.trim().length === 0) {
-      setErrors((prev) => ({
+      setLocalErrors((prev) => ({
         ...prev,
         tagInput: 'Tag cannot be empty or whitespace only.',
       }));
@@ -79,7 +130,7 @@ export const OrganizationProfileModal = ({
 
     const trimmed = tagInput.trim();
     if (!trimmed) {
-      setErrors((prev) => ({
+      setLocalErrors((prev) => ({
         ...prev,
         tagInput: 'Enter a tag before adding.',
       }));
@@ -90,7 +141,7 @@ export const OrganizationProfileModal = ({
       (tag) => tag.toLowerCase() === trimmed.toLowerCase()
     );
     if (exists) {
-      setErrors((prev) => ({
+      setLocalErrors((prev) => ({
         ...prev,
         tagInput: 'This tag has already been added.',
       }));
@@ -143,14 +194,21 @@ export const OrganizationProfileModal = ({
       nextErrors.about = 'About company is required.';
     }
 
-    setErrors(nextErrors);
+    setLocalErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (saving || !validate()) return;
+    if (saving) return;
+    if (!validate()) {
+      requestAnimationFrame(() => {
+        scrollToFirstError();
+      });
+      return;
+    }
 
+    setDismissedApiFields(new Set());
     void onSave({
       name: name.trim(),
       shortDescription: shortDescription.trim(),
@@ -202,6 +260,7 @@ export const OrganizationProfileModal = ({
         </div>
 
         <form
+          ref={formRef}
           onSubmit={handleSubmit}
           noValidate
           className="flex-1 space-y-4 overflow-y-auto px-6 py-5"

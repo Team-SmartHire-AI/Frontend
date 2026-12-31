@@ -21,6 +21,8 @@ const initialState: OrganizationProfileState = {
   loading: false,
   saving: false,
   error: null,
+  saveError: null,
+  fieldErrors: {},
   successMessage: null,
   activeRequestId: null,
   sessionGeneration: 0,
@@ -41,6 +43,12 @@ const organizationProfileSlice = createSlice({
   reducers: {
     clearOrganizationProfileError(state) {
       state.error = null;
+      state.saveError = null;
+      state.fieldErrors = {};
+    },
+    clearOrganizationProfileSaveError(state) {
+      state.saveError = null;
+      state.fieldErrors = {};
     },
     clearOrganizationProfileSuccess(state) {
       state.successMessage = null;
@@ -93,6 +101,8 @@ const organizationProfileSlice = createSlice({
       .addCase(createOrganizationProfileThunk.pending, (state, action) => {
         state.saving = true;
         state.error = null;
+        state.saveError = null;
+        state.fieldErrors = {};
         state.successMessage = null;
         state.activeRequestId = action.meta.requestId;
       })
@@ -110,6 +120,8 @@ const organizationProfileSlice = createSlice({
         state.verified = true;
         state.unavailable = false;
         state.error = null;
+        state.saveError = null;
+        state.fieldErrors = {};
         state.successMessage = action.payload.message;
       })
       .addCase(createOrganizationProfileThunk.rejected, (state, action) => {
@@ -126,12 +138,16 @@ const organizationProfileSlice = createSlice({
           state.ownerUserId = null;
           state.verified = false;
         }
-        state.error =
+        const message =
           action.payload?.message ?? 'Failed to create organization profile.';
+        state.saveError = message;
+        state.fieldErrors = action.payload?.fieldErrors ?? {};
       })
       .addCase(updateOrganizationProfileThunk.pending, (state, action) => {
         state.saving = true;
         state.error = null;
+        state.saveError = null;
+        state.fieldErrors = {};
         state.successMessage = null;
         state.activeRequestId = action.meta.requestId;
       })
@@ -149,6 +165,8 @@ const organizationProfileSlice = createSlice({
         state.verified = true;
         state.unavailable = false;
         state.error = null;
+        state.saveError = null;
+        state.fieldErrors = {};
         state.successMessage = action.payload.message;
       })
       .addCase(updateOrganizationProfileThunk.rejected, (state, action) => {
@@ -165,8 +183,10 @@ const organizationProfileSlice = createSlice({
           state.ownerUserId = null;
           state.verified = false;
         }
-        state.error =
+        const message =
           action.payload?.message ?? 'Failed to update organization profile.';
+        state.saveError = message;
+        state.fieldErrors = action.payload?.fieldErrors ?? {};
       })
       .addCase(logout, (state) => resetForSessionChange(state))
       .addCase(adminSignedIn, (state) => resetForSessionChange(state))
@@ -193,6 +213,7 @@ const organizationProfileSlice = createSlice({
 
 export const {
   clearOrganizationProfileError,
+  clearOrganizationProfileSaveError,
   clearOrganizationProfileSuccess,
   resetOrganizationProfile,
 } = organizationProfileSlice.actions;
