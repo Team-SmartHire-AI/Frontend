@@ -1,4 +1,5 @@
 export const API_ENDPOINTS = {
+  CANDIDATE_DASHBOARD: '/candidate/dashboard',
   ADMIN: {
     LOGIN: '/admin/login',
     ME: '/admin/me',
