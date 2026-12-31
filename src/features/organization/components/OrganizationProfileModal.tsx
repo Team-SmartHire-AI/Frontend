@@ -128,6 +128,9 @@ export const OrganizationProfileModal = ({
       } else if (!/^\d+$/.test(employeeCount.trim()) || Number(employeeCount.trim()) <= 0) {
         nextErrors.employeeCount =
           'Number of employees must be a positive whole number.';
+      } else if (Number(employeeCount.trim()) > 10_000_000) {
+        nextErrors.employeeCount =
+          'Number of employees must not exceed 10,000,000.';
       }
     }
     if (websiteUrl.length > 0 && !websiteUrl.trim()) {
