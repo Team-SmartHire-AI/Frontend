@@ -7,6 +7,10 @@ import {
 } from '../features/admin';
 import { OrganizationProfilePage } from '../features/organization';
 import {
+  RecruiterJobEditorPage,
+  RecruiterJobsPage,
+} from '../features/jobs';
+import {
   CandidateRegister,
   ForgotPasswordPage,
   LoginPage,
@@ -55,6 +59,18 @@ export const router = createBrowserRouter([
           {
             path: ROUTES.ORGANIZATION_PROFILE,
             element: <OrganizationProfilePage />,
+          },
+          {
+            path: ROUTES.RECRUITER_JOBS,
+            element: <RecruiterJobsPage />,
+          },
+          {
+            path: ROUTES.RECRUITER_JOB_NEW,
+            element: <RecruiterJobEditorPage />,
+          },
+          {
+            path: ROUTES.RECRUITER_JOB_DETAILS,
+            element: <RecruiterJobEditorPage />,
           },
         ],
       },

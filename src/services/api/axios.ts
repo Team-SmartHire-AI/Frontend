@@ -20,6 +20,14 @@ export function registerTokenRefreshedHandler(
     tokenRefreshedHandler = handler;
 }
 
+export function notifyAuthFailure(): void {
+    authFailureHandler?.();
+}
+
+export function notifyTokenRefreshed(session: LoginResponseData): void {
+    tokenRefreshedHandler?.(session);
+}
+
 const axiosInstance = axios.create({
     baseURL: import.meta.env.VITE_API_BASE_URL,
 
