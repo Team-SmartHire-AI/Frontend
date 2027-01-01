@@ -18,6 +18,9 @@ export type { DropdownOption, DropdownProps } from './Dropdown';
 export { Input } from './Input';
 export type { InputProps } from './Input';
 
+export { RichTextEditor } from './RichTextEditor';
+export type { RichTextEditorProps } from './RichTextEditor';
+
 export { Table } from './Table';
 export type {
   TableColumn,

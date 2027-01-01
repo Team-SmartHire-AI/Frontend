@@ -15,6 +15,13 @@ export interface AdminCompany {
   domain: string;
   website?: string | null;
   description?: string | null;
+  shortDescription?: string | null;
+  location?: string | null;
+  industry?: string | null;
+  employeeCount?: number | null;
+  tags?: string[];
+  logoUrl?: string | null;
+  bannerUrl?: string | null;
   owner?: AdminCompanyOwner;
   accountStatus: string;
   organizationStatus?: string | null;

@@ -5,6 +5,7 @@ import {
   CompanyJobsPage,
   CompanyVerificationPage,
 } from '../features/admin';
+import { OrganizationProfilePage } from '../features/organization';
 import {
   CandidateRegister,
   ForgotPasswordPage,
@@ -14,11 +15,11 @@ import {
   ResetPasswordPage,
   VerifyOtpPage,
 } from '../features/auth';
-import { AdminLayout } from '../layouts';
-import { HomePage } from '../pages/HomePage';
+import { AdminLayout, OrganizationLayout } from '../layouts';
 import { AdminLoginPage } from '../features/auth/pages/AdminLoginPage';
 import { AdminDashboard } from '../features/auth/pages/AdminDashboard';
 import { AdminRouteGuard } from './AdminRouteGuard';
+import { RecruiterRouteGuard, RoleHomeRoute } from './RecruiterRouteGuard';
 import {
   GuestOnlyRoute,
   ProtectedRoute,
@@ -45,10 +46,24 @@ export const router = createBrowserRouter([
     ],
   },
   {
+    element: <RecruiterRouteGuard />,
+    children: [
+      {
+        element: <OrganizationLayout />,
+        children: [
+          {
+            path: ROUTES.ORGANIZATION_PROFILE,
+            element: <OrganizationProfilePage />,
+          },
+        ],
+      },
+    ],
+  },
+  {
     path: ROUTES.HOME,
     element: (
       <ProtectedRoute>
-        <HomePage />
+        <RoleHomeRoute />
       </ProtectedRoute>
     ),
   },
