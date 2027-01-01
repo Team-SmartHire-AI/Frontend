@@ -16,6 +16,7 @@ function renderGuard(authState: {
     reducer: rootReducer,
     preloadedState: {
       auth: {
+        ...rootReducer.auth(undefined, { type: "@@INIT" }),
         user: authState.user,
         accessToken: authState.accessToken,
         isAuthenticated: authState.isAuthenticated,

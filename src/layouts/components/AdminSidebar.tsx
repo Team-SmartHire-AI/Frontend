@@ -14,7 +14,7 @@ interface SidebarItem {
 const PLATFORM_ITEMS: readonly SidebarItem[] = [
   { label: 'Overview', to: ROUTES.ADMIN_DASHBOARD },
   { label: 'Users' },
-  { label: 'Companies' },
+  { label: 'Companies', to: ROUTES.ADMIN_COMPANIES },
   { label: 'Job moderation' },
   { label: 'Fraud & Risk' },
   { label: 'Reports' },
@@ -39,9 +39,8 @@ export const AdminSidebar = ({ isOpen, onClose }: AdminSidebarProps) => {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col justify-between bg-[#101b35] px-4 py-6 text-[#ffffff] transition-transform duration-200 lg:static lg:translate-x-0 ${
-          isOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        className={`fixed inset-y-0 left-0 z-40 flex h-full w-64 shrink-0 flex-col overflow-hidden bg-[#101b35] px-4 py-6 text-[#ffffff] transition-transform duration-200 lg:static lg:translate-x-0 ${isOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
       >
         <div>
           <div className="px-2">
@@ -65,10 +64,9 @@ export const AdminSidebar = ({ isOpen, onClose }: AdminSidebarProps) => {
                     to={item.to}
                     onClick={onClose}
                     className={({ isActive }) =>
-                      `flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
-                        isActive
-                          ? 'border border-[#2e406b] bg-[#1b2b4e] text-[#ffffff]'
-                          : 'text-[#9aa7c2] hover:bg-[#172544] hover:text-[#ffffff]'
+                      `flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${isActive
+                        ? 'border border-[#2e406b] bg-[#1b2b4e] text-[#ffffff]'
+                        : 'text-[#9aa7c2] hover:bg-[#172544] hover:text-[#ffffff]'
                       }`
                     }
                   >
@@ -106,7 +104,7 @@ export const AdminSidebar = ({ isOpen, onClose }: AdminSidebarProps) => {
           </div>
         </div>
 
-        <div className="mt-6 rounded-xl bg-[#162445] p-4">
+        <div className="mt-4 rounded-xl bg-[#162445] p-4">
           <p className="text-xs font-semibold text-[#ffffff]">
             Platform oversight
           </p>

@@ -72,6 +72,7 @@ describe('organizationProfileSlice session guards', () => {
       reducer: rootReducer,
       preloadedState: {
         auth: {
+          ...rootReducer.auth(undefined, { type: "@@INIT" }),
           user: {
             id: 'user-a',
             name: 'User A',
