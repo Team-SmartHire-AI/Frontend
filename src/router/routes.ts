@@ -2,6 +2,7 @@ export const ROUTES = {
   ADMIN_LOGIN: '/admin/login',
   ADMIN_DASHBOARD: '/admin/dashboard',
   ADMIN_PROFILE: '/admin/profile',
+  ORGANIZATION_PROFILE: '/organization/profile',
   HOME: '/',
   CANDIDATE_JOBS: '/jobs',
   CANDIDATE_APPLICATIONS: '/applications',

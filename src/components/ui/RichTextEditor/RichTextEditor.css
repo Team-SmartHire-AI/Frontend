@@ -1,0 +1,82 @@
+.smarthire-rte .ql-container.ql-snow {
+  border: 0;
+  font-family: inherit;
+  font-size: 0.875rem;
+  color: #101b35;
+}
+
+.smarthire-rte .ql-editor {
+  min-height: 160px;
+  padding: 0.875rem 1rem;
+  line-height: 1.65;
+}
+
+.smarthire-rte .ql-editor.ql-blank::before {
+  left: 1rem;
+  right: 1rem;
+  font-style: normal;
+  color: #94a3b8;
+}
+
+.smarthire-rte .ql-editor h1,
+.smarthire-rte-content h1 {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #101b35;
+  margin-top: 0.5rem;
+  margin-bottom: 0.375rem;
+}
+
+.smarthire-rte .ql-editor h2,
+.smarthire-rte-content h2 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #101b35;
+  margin-top: 0.5rem;
+  margin-bottom: 0.375rem;
+}
+
+.smarthire-rte .ql-editor h3,
+.smarthire-rte-content h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #101b35;
+  margin-top: 0.375rem;
+  margin-bottom: 0.25rem;
+}
+
+.smarthire-rte .ql-editor p,
+.smarthire-rte-content p {
+  margin-bottom: 0.375rem;
+}
+
+.smarthire-rte .ql-editor small,
+.smarthire-rte .ql-editor .ql-small-text,
+.smarthire-rte-content small,
+.smarthire-rte-content .ql-small-text {
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: #4b5563;
+}
+
+.smarthire-rte .ql-editor ul,
+.smarthire-rte-content ul {
+  list-style-type: disc;
+  padding-left: 1.35rem;
+  margin-bottom: 0.5rem;
+}
+
+.smarthire-rte .ql-editor ol,
+.smarthire-rte-content ol {
+  list-style-type: decimal;
+  padding-left: 1.35rem;
+  margin-bottom: 0.5rem;
+}
+
+.smarthire-rte .ql-editor li,
+.smarthire-rte-content li {
+  margin-bottom: 0.2rem;
+}
