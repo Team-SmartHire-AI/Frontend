@@ -72,6 +72,7 @@ describe('organizationProfileSlice session guards', () => {
       reducer: rootReducer,
       preloadedState: {
         auth: {
+          ...rootReducer.auth(undefined, { type: "@@INIT" }),
           user: {
             id: 'user-a',
             name: 'User A',
@@ -83,10 +84,6 @@ describe('organizationProfileSlice session guards', () => {
           isAuthenticated: true,
           loading: false,
           error: null,
-          otpEmail: null,
-          otpPurpose: null,
-          resetToken: null,
-          userRole: null,
         },
       },
     });

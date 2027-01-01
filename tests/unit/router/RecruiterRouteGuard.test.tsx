@@ -16,15 +16,12 @@ function renderGuard(authState: {
     reducer: rootReducer,
     preloadedState: {
       auth: {
+        ...rootReducer.auth(undefined, { type: "@@INIT" }),
         user: authState.user,
         accessToken: authState.accessToken,
         isAuthenticated: authState.isAuthenticated,
         loading: false,
         error: null,
-        otpEmail: null,
-        otpPurpose: null,
-        resetToken: null,
-        userRole: null,
       },
     },
   });

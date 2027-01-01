@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
-import { OrganizationLayout } from '../layouts';
+import { CandidateLayout, OrganizationLayout } from '../layouts';
 import { HomePage } from '../pages/HomePage';
 import { useAppSelector } from '../store/hooks';
 import { ROUTES } from './routes';
@@ -30,6 +30,7 @@ export const RecruiterRouteGuard = ({ children }: RecruiterRouteGuardProps) => {
 
 export const RoleHomeRoute = () => {
   const user = useAppSelector((state) => state.auth.user);
+  if (user?.role === 'CANDIDATE' && user.status === 'ACTIVE') return <CandidateLayout />;
   if (user?.role === 'RECRUITER') {
     return (
       <OrganizationLayout>
