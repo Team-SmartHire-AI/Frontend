@@ -57,17 +57,25 @@ const adminCompaniesSlice = createSlice({
       }
     },
     removeAdminCompany(state, action: PayloadAction<string>) {
-      const before = state.companies.length;
+      const removed = state.companies.find(
+        (company) => company.id === action.payload,
+      );
+      if (!removed) {
+        return;
+      }
       state.companies = state.companies.filter(
         (company) => company.id !== action.payload,
       );
-      if (state.companies.length < before) {
-        state.pagination.total = Math.max(0, state.pagination.total - 1);
-        state.pagination.totalPages = Math.max(
-          1,
-          Math.ceil(state.pagination.total / state.pagination.limit),
-        );
-      }
+      state.pagination.total = Math.max(0, state.pagination.total - 1);
+      state.pagination.totalPages = Math.max(
+        1,
+        Math.ceil(state.pagination.total / state.pagination.limit),
+      );
+      state.stats.total = Math.max(0, state.stats.total - 1);
+      state.stats[removed.status] = Math.max(
+        0,
+        state.stats[removed.status] - 1,
+      );
     },
   },
   extraReducers: (builder) => {
