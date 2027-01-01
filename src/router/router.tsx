@@ -11,10 +11,12 @@ import {
 } from '../features/auth';
 import { AdminLayout } from '../layouts';
 import { HomePage } from '../pages/HomePage';
+import { ResumesPageWithStaticShell } from '../features/resume';
 import { AdminLoginPage } from '../features/auth/pages/AdminLoginPage';
 import { AdminDashboard } from '../features/auth/pages/AdminDashboard';
 import { AdminRouteGuard } from './AdminRouteGuard';
 import {
+  CandidateRouteGuard,
   GuestOnlyRoute,
   ProtectedRoute,
   ResetPasswordRoute,
@@ -42,6 +44,14 @@ export const router = createBrowserRouter([
       <ProtectedRoute>
         <HomePage />
       </ProtectedRoute>
+    ),
+  },
+  {
+    path: ROUTES.RESUMES,
+    element: (
+      <CandidateRouteGuard>
+        <ResumesPageWithStaticShell />
+      </CandidateRouteGuard>
     ),
   },
   {

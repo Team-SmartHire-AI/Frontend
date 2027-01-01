@@ -1,0 +1,217 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { resumeService } from '../../../../src/features/resume/services/resume.service';
+import { ResumesPage } from '../../../../src/features/resume/pages/ResumesPage';
+import type {
+  ResumeItem,
+  ResumeRules,
+} from '../../../../src/features/resume/types/resume.types';
+import {
+  renderWithProviders,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from '../../../test-utils';
+
+vi.mock('../../../../src/features/resume/services/resume.service', () => ({
+  resumeService: {
+    getRules: vi.fn(),
+    listResumes: vi.fn(),
+    uploadResume: vi.fn(),
+    replaceResume: vi.fn(),
+    activateResume: vi.fn(),
+    deleteResume: vi.fn(),
+    downloadResume: vi.fn(),
+  },
+}));
+
+const mockedService = vi.mocked(resumeService);
+
+const RULES: ResumeRules = {
+  acceptedFormats: ['.pdf', '.docx'],
+  acceptedMimeTypes: [
+    'application/pdf',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ],
+  maxSizeBytes: 5 * 1024 * 1024,
+  maxResumesPerUser: 5,
+};
+
+const SAMPLE_RESUMES: ResumeItem[] = [
+  {
+    id: 'res-1',
+    fileName: 'Resume-1.pdf',
+    fileSize: 2.4 * 1024 * 1024,
+    mimeType: 'application/pdf',
+    isCurrent: true,
+    scanStatus: 'CLEAN',
+    uploadedAt: '2026-12-28T10:00:00.000Z',
+  },
+  {
+    id: 'res-2',
+    fileName: 'Frontend-Developer-Resume.pdf',
+    fileSize: 1.8 * 1024 * 1024,
+    mimeType: 'application/pdf',
+    isCurrent: false,
+    scanStatus: 'PENDING',
+    uploadedAt: '2026-12-20T10:00:00.000Z',
+  },
+  {
+    id: 'res-3',
+    fileName: 'Fullstack-Resume.pdf',
+    fileSize: 2.1 * 1024 * 1024,
+    mimeType: 'application/pdf',
+    isCurrent: false,
+    scanStatus: 'PENDING',
+    uploadedAt: '2026-12-12T10:00:00.000Z',
+  },
+];
+
+describe('ResumesPage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockedService.getRules.mockResolvedValue({
+      success: true,
+      message: 'ok',
+      data: { rules: RULES },
+    });
+    mockedService.listResumes.mockResolvedValue({
+      success: true,
+      message: 'ok',
+      data: {
+        resumes: SAMPLE_RESUMES,
+        currentResume: SAMPLE_RESUMES[0],
+        totalCount: 3,
+        maxResumesPerUser: 5,
+      },
+    });
+  });
+
+  it('displays accepted formats, size limit, count badge, and uploaded resumes', async () => {
+    renderWithProviders(<ResumesPage />);
+
+    expect(await screen.findByText('Resume-1.pdf')).toBeInTheDocument();
+    expect(screen.getByText('Frontend-Developer-Resume.pdf')).toBeInTheDocument();
+    expect(screen.getByText('Fullstack-Resume.pdf')).toBeInTheDocument();
+    expect(screen.getByText('3 of 5 used')).toBeInTheDocument();
+    expect(screen.getByText('Primary')).toBeInTheDocument();
+    expect(screen.getByText('You can add 2 more resumes')).toBeInTheDocument();
+    expect(screen.getAllByText(/PDF or DOCX/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/5 MB/i).length).toBeGreaterThan(0);
+  });
+
+  it('shows clear errors for empty, unsupported, and oversized files before uploading', async () => {
+    const rawUser = userEvent.setup({ applyAccept: false });
+    renderWithProviders(<ResumesPage />);
+    await screen.findByText('Resume-1.pdf');
+
+    await rawUser.click(screen.getByRole('button', { name: '+ Add resume' }));
+    const fileInput = screen.getByLabelText(/browse files/i);
+
+    // Empty file
+    const emptyFile = new File([], 'empty.pdf', { type: 'application/pdf' });
+    await rawUser.upload(fileInput, emptyFile);
+    await rawUser.click(screen.getByRole('button', { name: 'Upload resume' }));
+    expect(await screen.findByText(/selected file is empty/i)).toBeInTheDocument();
+    expect(mockedService.uploadResume).not.toHaveBeenCalled();
+
+    // Unsupported file
+    const txtFile = new File(['hello'], 'notes.txt', { type: 'text/plain' });
+    await rawUser.click(screen.getByRole('button', { name: 'Choose a different file' }));
+    await rawUser.upload(fileInput, txtFile);
+    await rawUser.click(screen.getByRole('button', { name: 'Upload resume' }));
+    expect(await screen.findByText(/Unsupported format/i)).toBeInTheDocument();
+    expect(mockedService.uploadResume).not.toHaveBeenCalled();
+
+    // Oversized file (> 5 MB)
+    const bigFile = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'huge.pdf', {
+      type: 'application/pdf',
+    });
+    await rawUser.click(screen.getByRole('button', { name: 'Choose a different file' }));
+    await rawUser.upload(fileInput, bigFile);
+    await rawUser.click(screen.getByRole('button', { name: 'Upload resume' }));
+    expect(await screen.findByText(/exceeds the 5 MB limit/i)).toBeInTheDocument();
+    expect(mockedService.uploadResume).not.toHaveBeenCalled();
+  });
+
+  it('keeps previous primary resume when replacement fails', async () => {
+    mockedService.replaceResume.mockRejectedValueOnce(
+      new Error('Failed to replace resume. Your previous resume is still active.'),
+    );
+
+    const { user } = renderWithProviders(<ResumesPage />);
+    await screen.findByText('Resume-1.pdf');
+
+    const replaceButtons = screen.getAllByRole('button', { name: 'Replace' });
+    await user.click(replaceButtons[0]);
+
+    const fileInput = screen.getByLabelText(/browse files/i);
+    const replacement = new File(['%PDF-1.7 test'], 'new-cv.pdf', {
+      type: 'application/pdf',
+    });
+    await user.upload(fileInput, replacement);
+    await user.click(screen.getByRole('button', { name: 'Replace resume' }));
+
+    expect(
+      await screen.findByText(/previous resume is still active/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Resume-1.pdf')).toBeInTheDocument();
+  });
+
+  it('uploads a valid PDF and updates the list', async () => {
+    const newItem: ResumeItem = {
+      id: 'res-4',
+      fileName: 'Latest-CV.pdf',
+      fileSize: 1024 * 500,
+      mimeType: 'application/pdf',
+      isCurrent: true,
+      scanStatus: 'PENDING',
+      uploadedAt: '2026-12-31T10:00:00.000Z',
+    };
+    mockedService.uploadResume.mockResolvedValueOnce({
+      success: true,
+      message: 'ok',
+      data: { resume: newItem },
+    });
+
+    const { user } = renderWithProviders(<ResumesPage />);
+    await screen.findByText('Resume-1.pdf');
+
+    await user.click(screen.getByRole('button', { name: '+ Add resume' }));
+    const fileInput = screen.getByLabelText(/browse files/i);
+    const validFile = new File(['%PDF-1.7 test'], 'Latest-CV.pdf', {
+      type: 'application/pdf',
+    });
+    await user.upload(fileInput, validFile);
+    await user.click(screen.getByRole('button', { name: 'Upload resume' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Latest-CV.pdf')).toBeInTheDocument();
+    });
+    expect(screen.getByText('4 of 5 used')).toBeInTheDocument();
+    expect(screen.getByText('You can add 1 more resume')).toBeInTheDocument();
+  });
+
+  it('opens confirmation modal before deleting a resume', async () => {
+    mockedService.deleteResume.mockResolvedValueOnce({
+      success: true,
+      message: 'deleted',
+      data: null,
+    });
+
+    const { user } = renderWithProviders(<ResumesPage />);
+    await screen.findByText('Resume-1.pdf');
+
+    const deleteButtons = screen.getAllByRole('button', { name: 'Delete' });
+    await user.click(deleteButtons[0]);
+
+    expect(screen.getByText('Delete resume?')).toBeInTheDocument();
+    const dialog = screen.getByRole('alertdialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() => {
+      expect(mockedService.deleteResume).toHaveBeenCalledWith('res-1');
+    });
+    expect(screen.getByText('2 of 5 used')).toBeInTheDocument();
+  });
+});
