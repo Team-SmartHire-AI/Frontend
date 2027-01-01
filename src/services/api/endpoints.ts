@@ -9,6 +9,13 @@ export const API_ENDPOINTS = {
   ORGANIZATION: {
     PROFILE: '/organization/profile',
   },
+  JOBS: {
+    BASE: '/jobs',
+    BY_ID: (jobId: string) => `/jobs/${jobId}`,
+    PUBLISH: (jobId: string) => `/jobs/${jobId}/publish`,
+    UNPUBLISH: (jobId: string) => `/jobs/${jobId}/unpublish`,
+    CLOSE: (jobId: string) => `/jobs/${jobId}/close`,
+  },
   AUTH: {
     LOGIN: '/auth/login',
     REGISTER: '/auth/register',

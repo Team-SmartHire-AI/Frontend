@@ -15,6 +15,8 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 
+import { ROUTES } from '../../router/routes';
+
 export interface OrganizationSidebarItem {
   label: string;
   to?: string;
@@ -29,7 +31,7 @@ interface OrganizationSidebarProps {
 
 const DEFAULT_WORKSPACE_ITEMS: readonly OrganizationSidebarItem[] = [
   { label: 'Overview', icon: LayoutGrid },
-  { label: 'Jobs', icon: Briefcase },
+  { label: 'Jobs', to: ROUTES.RECRUITER_JOBS, icon: Briefcase },
   { label: 'Candidates', icon: Users },
   { label: 'AI Resume Screening', icon: ScanSearch },
   { label: 'Interviews', icon: CalendarClock },
