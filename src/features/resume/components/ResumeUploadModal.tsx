@@ -100,21 +100,21 @@ export const ResumeUploadModal = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#101b35]/45 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#101b35]/45 p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="resume-upload-modal-title"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-[#e6eaf3] bg-white p-6 shadow-xl">
-        <div className="flex items-start justify-between gap-4">
-          <div>
+      <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#e6eaf3] bg-white p-4 shadow-xl sm:p-6">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
             <h2
               id="resume-upload-modal-title"
-              className="text-lg font-bold text-[#101b35]"
+              className="text-base font-bold text-[#101b35] sm:text-lg"
             >
               {isReplacing ? 'Replace resume' : 'Add resume'}
             </h2>
-            <p className="mt-1 text-xs text-[#64748b]">
+            <p className="mt-1 break-words text-xs leading-relaxed text-[#64748b]">
               {isReplacing
                 ? replaceTarget?.isCurrent
                   ? `Uploading a new file will replace "${replaceTarget.fileName}" and keep it as your primary resume. If the upload fails, your previous resume stays active.`
@@ -168,7 +168,7 @@ export const ResumeUploadModal = ({
           }}
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
-          className={`mt-4 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-8 text-center transition-colors ${
+          className={`mt-4 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-6 text-center transition-colors sm:px-6 sm:py-8 ${
             isDragging
               ? 'border-[#5948ce] bg-[#f0eeff]/60'
               : 'border-[#dce1eb] bg-[#fafbfe] hover:border-[#b8b0ee]'
@@ -179,8 +179,8 @@ export const ResumeUploadModal = ({
           </div>
 
           {selectedFile ? (
-            <div className="mt-3">
-              <p className="text-sm font-semibold text-[#101b35]">
+            <div className="mt-3 w-full min-w-0">
+              <p className="break-all text-sm font-semibold text-[#101b35]">
                 {selectedFile.name}
               </p>
               <p className="mt-0.5 text-xs text-[#64748b]">
@@ -226,13 +226,14 @@ export const ResumeUploadModal = ({
           />
         </div>
 
-        <div className="mt-6 flex items-center justify-end gap-3">
+        <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
           <Button
             type="button"
             variant="neutral"
             size="md"
             disabled={submitting}
             onClick={handleClose}
+            className="w-full sm:w-auto"
           >
             Cancel
           </Button>
@@ -245,6 +246,7 @@ export const ResumeUploadModal = ({
             onClick={() => {
               void handleSubmit();
             }}
+            className="w-full sm:w-auto"
           >
             {isReplacing ? 'Replace resume' : 'Upload resume'}
           </Button>

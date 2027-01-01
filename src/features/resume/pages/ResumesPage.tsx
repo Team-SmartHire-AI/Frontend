@@ -52,11 +52,11 @@ export const ResumesPage = () => {
   const isSubmittingModal = uploading || Boolean(replacingId);
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-5 sm:space-y-6">
       {/* Page header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-[#101b35]">
+        <div className="min-w-0">
+          <h2 className="text-xl font-bold tracking-tight text-[#101b35] sm:text-2xl">
             Manage resumes
           </h2>
           <p className="mt-1 text-sm text-[#64748b]">
@@ -64,9 +64,9 @@ export const ResumesPage = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 sm:shrink-0 sm:justify-end">
           <span
-            className={`inline-flex items-center rounded-full px-3.5 py-1.5 text-xs font-semibold ${
+            className={`inline-flex items-center whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold ${
               isLimitReached
                 ? 'bg-[#fef3c7] text-[#b45309]'
                 : 'bg-[#e6f9f0] text-[#0d8a53]'
@@ -81,6 +81,7 @@ export const ResumesPage = () => {
             size="md"
             disabled={isLimitReached || loading}
             onClick={openUploadModal}
+            className="whitespace-nowrap"
           >
             + Add resume
           </Button>
@@ -88,11 +89,11 @@ export const ResumesPage = () => {
       </div>
 
       {/* Info banner with accepted formats & size limit */}
-      <section className="rounded-2xl border border-[#e6eaf3] bg-white px-6 py-4">
+      <section className="rounded-2xl border border-[#e6eaf3] bg-white px-4 py-3.5 sm:px-6 sm:py-4">
         <h3 className="text-sm font-semibold text-[#101b35]">
           Keep your profile up to date
         </h3>
-        <p className="mt-1 text-xs text-[#64748b]">
+        <p className="mt-1 text-xs leading-relaxed text-[#64748b]">
           You can store up to {maxResumesPerUser} resumes. Choose the most
           relevant version when applying for a role. Accepted formats:{' '}
           <span className="font-semibold text-[#475569]">{formatsLabel}</span> ·
@@ -123,7 +124,7 @@ export const ResumesPage = () => {
 
       {/* Uploaded resumes list */}
       <section className="space-y-3">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-base font-bold text-[#101b35]">
             Uploaded resumes
           </h3>
@@ -131,7 +132,7 @@ export const ResumesPage = () => {
           <button
             type="button"
             onClick={toggleSortOrder}
-            className="cursor-pointer text-xs font-medium text-[#64748b] transition-colors hover:text-[#101b35]"
+            className="cursor-pointer whitespace-nowrap text-xs font-medium text-[#64748b] transition-colors hover:text-[#101b35]"
           >
             {sortOrder === 'newest'
               ? 'Recently uploaded ↓'
@@ -142,12 +143,12 @@ export const ResumesPage = () => {
         {loading ? (
           <div
             role="status"
-            className="rounded-2xl border border-[#e6eaf3] bg-white p-8 text-center text-sm text-[#64748b]"
+            className="rounded-2xl border border-[#e6eaf3] bg-white p-6 text-center text-sm text-[#64748b] sm:p-8"
           >
             Loading your resumes…
           </div>
         ) : resumes.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#dce1eb] bg-white p-8 text-center">
+          <div className="rounded-2xl border border-dashed border-[#dce1eb] bg-white p-6 text-center sm:p-8">
             <p className="text-sm font-semibold text-[#101b35]">
               No resumes uploaded yet
             </p>
@@ -155,7 +156,7 @@ export const ResumesPage = () => {
               Upload a {formatsLabel} file (max {maxSizeLabel}) to start
               applying for roles.
             </p>
-            <div className="mt-4 flex justify-center gap-3">
+            <div className="mt-4 flex flex-wrap justify-center gap-3">
               <Button
                 type="button"
                 variant="purple"
@@ -200,7 +201,7 @@ export const ResumesPage = () => {
 
       {/* Remaining slots / footer banner */}
       {isLimitReached ? (
-        <section className="rounded-2xl border border-[#fde68a] bg-[#fffbeb] px-6 py-4">
+        <section className="rounded-2xl border border-[#fde68a] bg-[#fffbeb] px-4 py-3.5 sm:px-6 sm:py-4">
           <p className="text-sm font-semibold text-[#92400e]">
             Resume limit reached ({totalCount} of {maxResumesPerUser} used)
           </p>
@@ -212,7 +213,7 @@ export const ResumesPage = () => {
         <button
           type="button"
           onClick={openUploadModal}
-          className="w-full cursor-pointer rounded-2xl border border-[#eef0f6] bg-[#fafbfe] px-6 py-4 text-left transition-colors hover:border-[#d5dcf0] hover:bg-white"
+          className="w-full cursor-pointer rounded-2xl border border-[#eef0f6] bg-[#fafbfe] px-4 py-3.5 text-left transition-colors hover:border-[#d5dcf0] hover:bg-white sm:px-6 sm:py-4"
         >
           <p className="text-sm font-semibold text-[#101b35]">
             You can add {remainingSlots} more{' '}
