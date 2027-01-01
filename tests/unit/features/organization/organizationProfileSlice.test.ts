@@ -87,6 +87,9 @@ describe('organizationProfileSlice session guards', () => {
           otpPurpose: null,
           resetToken: null,
           userRole: null,
+          sessionGeneration: 0,
+          pendingVerificationEmail: null,
+          otpResentMessage: null,
         },
       },
     });

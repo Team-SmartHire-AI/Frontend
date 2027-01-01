@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router-dom';
 import { AdminProfilePage } from '../features/admin';
+import { CandidateProfilePage } from '../features/candidate';
 import { OrganizationProfilePage } from '../features/organization';
 import {
   CandidateRegister,
@@ -14,6 +15,7 @@ import { AdminLayout, OrganizationLayout } from '../layouts';
 import { AdminLoginPage } from '../features/auth/pages/AdminLoginPage';
 import { AdminDashboard } from '../features/auth/pages/AdminDashboard';
 import { AdminRouteGuard } from './AdminRouteGuard';
+import { CandidateRouteGuard } from './CandidateRouteGuard';
 import { RecruiterRouteGuard, RoleHomeRoute } from './RecruiterRouteGuard';
 import {
   GuestOnlyRoute,
@@ -48,6 +50,15 @@ export const router = createBrowserRouter([
             element: <OrganizationProfilePage />,
           },
         ],
+      },
+    ],
+  },
+  {
+    element: <CandidateRouteGuard />,
+    children: [
+      {
+        path: ROUTES.CANDIDATE_PROFILE,
+        element: <CandidateProfilePage />,
       },
     ],
   },

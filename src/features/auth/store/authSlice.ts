@@ -59,6 +59,11 @@ const authSlice = createSlice({
       state.accessToken = action.payload;
       state.isAuthenticated = true;
     },
+    updateAuthUserName(state, action: PayloadAction<string>) {
+      if (state.user) {
+        state.user.name = action.payload;
+      }
+    },
     logout(state) {
       state.sessionGeneration++;
       state.user = null;
@@ -227,5 +232,6 @@ export const {
   clearPendingVerificationEmail,
   logout,
   setAccessToken,
+  updateAuthUserName,
 } = authSlice.actions;
 export default authSlice.reducer;

@@ -25,6 +25,9 @@ function renderGuard(authState: {
         otpPurpose: null,
         resetToken: null,
         userRole: null,
+        sessionGeneration: 0,
+        pendingVerificationEmail: null,
+        otpResentMessage: null,
       },
     },
   });
