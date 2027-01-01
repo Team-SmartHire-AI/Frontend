@@ -13,7 +13,22 @@ it('groups by status and counts six calendar months across year boundaries', () 
   const { counts, months } = summarize(rows, now);
   expect(months.map(row => row.count)).toEqual([1, 0, 0, 2, 0, 1]);
   expect(counts.get('APPLIED')).toBe(4);
-  expect(counts.get('REJECTED')).toBe(1);
+  expect(counts.has('REJECTED')).toBe(false);
+});
+
+it('uses the same inclusive start and current time for status totals and chart bars', () => {
+  const now = new Date(2026, 1, 10, 12);
+  const start = new Date(2025, 8, 1);
+  const rows = [+start - 1, +start, +now, +now + 1].map((time, index) => ({
+    id: crypto.randomUUID(),
+    candidate_id: 'candidate',
+    job_id: crypto.randomUUID(),
+    applied_at: new Date(time).toISOString(),
+    status: index < 2 ? 'APPLIED' : 'REJECTED',
+  }));
+  const { counts, months } = summarize(rows, now);
+  expect(Object.fromEntries(counts)).toEqual({ APPLIED: 1, REJECTED: 1 });
+  expect(months.map(row => row.count)).toEqual([1, 0, 0, 0, 0, 1]);
 });
 
 it('omits past and unscheduled interviews and shows the nearest first', () => {

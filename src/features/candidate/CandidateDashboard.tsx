@@ -219,7 +219,7 @@ export function CandidateDashboard() {
                   {label}: {count}
                 </span>
               ))}
-              {!counts.size && <p>No applications yet.</p>}
+              {!counts.size && <p>No applications in the last 6 months.</p>}
             </div>
           </div>
         )}

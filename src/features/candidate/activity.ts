@@ -7,11 +7,12 @@ export function summarize(applications: Application[], now = new Date()) {
     return { month: date.toLocaleDateString('en', { month: 'short' }), count: 0 };
   });
   for (const application of applications) {
-    counts.set(application.status, (counts.get(application.status) ?? 0) + 1);
     const date = new Date(application.applied_at);
     const index =
       5 - (now.getFullYear() - date.getFullYear()) * 12 - now.getMonth() + date.getMonth();
-    if (months[index] && date <= now) months[index].count++;
+    if (!months[index] || date > now) continue;
+    months[index].count++;
+    counts.set(application.status, (counts.get(application.status) ?? 0) + 1);
   }
   return { counts, months, maximum: Math.max(1, ...months.map((m) => m.count)) };
 }
