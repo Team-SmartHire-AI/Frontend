@@ -17,7 +17,7 @@ import {
   VerifyOtpPage,
 } from '../features/auth';
 import { CandidateDashboard } from '../features/candidate/CandidateDashboard';
-import { AdminLayout, OrganizationLayout } from '../layouts';
+import { AdminLayout, CandidateLayout, OrganizationLayout } from '../layouts';
 import { AdminLoginPage } from '../features/auth/pages/AdminLoginPage';
 import { AdminDashboard } from '../features/auth/pages/AdminDashboard';
 import { AdminRouteGuard } from './AdminRouteGuard';
@@ -66,8 +66,13 @@ export const router = createBrowserRouter([
     element: <CandidateRouteGuard />,
     children: [
       {
-        path: ROUTES.CANDIDATE_PROFILE,
-        element: <CandidateProfilePage />,
+        element: <CandidateLayout />,
+        children: [
+          {
+            path: ROUTES.CANDIDATE_PROFILE,
+            element: <CandidateProfilePage />,
+          },
+        ],
       },
     ],
   },
@@ -86,7 +91,6 @@ export const router = createBrowserRouter([
         ROUTES.CANDIDATE_APPLICATIONS,
         ROUTES.CANDIDATE_SAVED_JOBS,
         ROUTES.CANDIDATE_INTERVIEWS,
-        ROUTES.CANDIDATE_PROFILE,
         ROUTES.CANDIDATE_NOTIFICATIONS,
         ROUTES.CANDIDATE_SETTINGS,
         ROUTES.CANDIDATE_HELP,
