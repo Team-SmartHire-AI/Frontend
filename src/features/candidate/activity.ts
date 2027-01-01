@@ -1,3 +1,4 @@
+import { EXCLUDED_INTERVIEW_STATES } from './constants/interview.constants';
 import type { Application, Job, Schedule } from './dashboard.types';
 
 export function summarize(applications: Application[], now = new Date()) {
@@ -21,7 +22,10 @@ export function upcoming(rows: Schedule[], now = Date.now()) {
   return rows
     .filter(
       (s): s is Schedule & { interview_scheduled_at: string } =>
-        !!s.interview_scheduled_at && Date.parse(s.interview_scheduled_at) >= now,
+        !!s.interview_scheduled_at &&
+        Date.parse(s.interview_scheduled_at) >= now &&
+        !EXCLUDED_INTERVIEW_STATES.has(s.status.trim().toUpperCase()) &&
+        !EXCLUDED_INTERVIEW_STATES.has(s.candidate_response?.trim().toUpperCase() ?? ''),
     )
     .sort((a, b) => Date.parse(a.interview_scheduled_at) - Date.parse(b.interview_scheduled_at));
 }

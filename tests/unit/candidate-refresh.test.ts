@@ -65,38 +65,44 @@ test.each([401, 403, 502, 503, 504])(
   },
 );
 
-test('policy rejection waits for a new credential, network loss retries and resyncs', async () => {
-  vi.useFakeTimers();
-  const sockets: Socket[] = [];
-  class Socket {
-    onclose!: (event: { code: number }) => void;
-    onmessage!: (event: { data: string }) => void;
-    close = vi.fn();
-    constructor() {
-      sockets.push(this);
+test.each([1006, 1011])(
+  'refreshes on first authentication, waits on 1008 and retries %i',
+  async (code) => {
+    vi.useFakeTimers();
+    const sockets: Socket[] = [];
+    class Socket {
+      onclose!: (event: { code: number }) => void;
+      onmessage!: (event: { data: string }) => void;
+      close = vi.fn();
+      constructor() {
+        sockets.push(this);
+      }
     }
-  }
-  vi.stubGlobal('WebSocket', Socket);
-  auth.accessToken = crypto.randomUUID();
-  const reload = vi.fn();
-  const { rerender } = renderHook(() => useDashboardLive(reload));
-  const advance = async (ms: number) =>
-    act(async () => {
-      await vi.advanceTimersByTimeAsync(ms);
-    });
-  await advance(0);
-  act(() => sockets[0].onclose({ code: 1008 }));
-  await advance(5000);
-  expect(sockets).toHaveLength(1);
-  expect(reload).toHaveBeenCalledOnce();
-  auth.accessToken = crypto.randomUUID();
-  rerender();
-  await advance(0);
-  expect(sockets).toHaveLength(2);
-  act(() => sockets[1].onclose({ code: 1006 }));
-  await advance(1000);
-  expect(sockets).toHaveLength(3);
-  act(() => sockets[2].onmessage({ data: JSON.stringify({ type: 'dashboard.connected' }) }));
-  await advance(200);
-  expect(reload).toHaveBeenCalledTimes(2);
-});
+    vi.stubGlobal('WebSocket', Socket);
+    auth.accessToken = crypto.randomUUID();
+    const reload = vi.fn();
+    const { rerender } = renderHook(() => useDashboardLive(reload));
+    const advance = async (ms: number) =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(ms);
+      });
+    await advance(0);
+    act(() => sockets[0].onmessage({ data: JSON.stringify({ type: 'dashboard.connected' }) }));
+    expect(reload).toHaveBeenCalledOnce();
+    reload.mockClear();
+    act(() => sockets[0].onclose({ code: 1008 }));
+    await advance(5000);
+    expect(sockets).toHaveLength(1);
+    expect(reload).toHaveBeenCalledOnce();
+    auth.accessToken = crypto.randomUUID();
+    rerender();
+    await advance(0);
+    expect(sockets).toHaveLength(2);
+    act(() => sockets[1].onclose({ code }));
+    await advance(1000);
+    expect(sockets).toHaveLength(3);
+    act(() => sockets[2].onmessage({ data: JSON.stringify({ type: 'dashboard.connected' }) }));
+    await advance(200);
+    expect(reload).toHaveBeenCalledTimes(2);
+  },
+);
