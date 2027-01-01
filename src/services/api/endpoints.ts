@@ -1,8 +1,13 @@
 export const API_ENDPOINTS = {
+  CANDIDATE_DASHBOARD: '/candidate/dashboard',
   ADMIN: {
     LOGIN: '/admin/login',
     ME: '/admin/me',
     PROFILE: '/admin/profile',
+    COMPANIES: '/admin/companies',
+  },
+  ORGANIZATION: {
+    PROFILE: '/organization/profile',
   },
   AUTH: {
     LOGIN: '/auth/login',

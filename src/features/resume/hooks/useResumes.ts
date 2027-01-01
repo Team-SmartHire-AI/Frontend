@@ -174,8 +174,13 @@ export const useResumes = () => {
 
   const confirmDelete = useCallback(async () => {
     if (!deleteTarget) return;
+    const wasCurrent = deleteTarget.isCurrent;
     try {
       await dispatch(deleteResumeThunk(deleteTarget.id)).unwrap();
+      if (wasCurrent) {
+        // Sync the newly promoted primary resume from Identity-service
+        void dispatch(fetchResumesThunk());
+      }
     } catch {
       // Error state is managed by resumeSlice
     } finally {

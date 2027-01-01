@@ -1,5 +1,4 @@
 import { Alert, AlertModal, Button } from '../../../components/ui';
-import { CandidateStaticShell } from '../components/CandidateStaticShell';
 import { ResumeCard } from '../components/ResumeCard';
 import { ResumeUploadModal } from '../components/ResumeUploadModal';
 import {
@@ -255,13 +254,3 @@ export const ResumesPage = () => {
     </div>
   );
 };
-
-/**
- * Temporary page wrapper using a static sidebar + navbar.
- * Once the shared candidate layout is ready, mount <ResumesPage /> inside it instead.
- */
-export const ResumesPageWithStaticShell = () => (
-  <CandidateStaticShell>
-    <ResumesPage />
-  </CandidateStaticShell>
-);

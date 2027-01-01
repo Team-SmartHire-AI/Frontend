@@ -1,5 +1,4 @@
-export { ResumesPage, ResumesPageWithStaticShell } from './pages/ResumesPage';
-export { CandidateStaticShell } from './components/CandidateStaticShell';
+export { ResumesPage } from './pages/ResumesPage';
 export { default as resumeReducer } from './store/resumeSlice';
 export type {
   ResumeItem,

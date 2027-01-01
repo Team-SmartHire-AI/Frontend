@@ -193,11 +193,36 @@ describe('ResumesPage', () => {
   });
 
   it('opens confirmation modal before deleting a resume', async () => {
+    const remainingAfterDelete: ResumeItem[] = [
+      { ...SAMPLE_RESUMES[1], isCurrent: true },
+      SAMPLE_RESUMES[2],
+    ];
     mockedService.deleteResume.mockResolvedValueOnce({
       success: true,
       message: 'deleted',
       data: null,
     });
+    mockedService.listResumes
+      .mockResolvedValueOnce({
+        success: true,
+        message: 'ok',
+        data: {
+          resumes: SAMPLE_RESUMES,
+          currentResume: SAMPLE_RESUMES[0],
+          totalCount: 3,
+          maxResumesPerUser: 5,
+        },
+      })
+      .mockResolvedValueOnce({
+        success: true,
+        message: 'ok',
+        data: {
+          resumes: remainingAfterDelete,
+          currentResume: remainingAfterDelete[0],
+          totalCount: 2,
+          maxResumesPerUser: 5,
+        },
+      });
 
     const { user } = renderWithProviders(<ResumesPage />);
     await screen.findByText('Resume-1.pdf');
@@ -212,6 +237,7 @@ describe('ResumesPage', () => {
     await waitFor(() => {
       expect(mockedService.deleteResume).toHaveBeenCalledWith('res-1');
     });
-    expect(screen.getByText('2 of 5 used')).toBeInTheDocument();
+    expect(await screen.findByText('2 of 5 used')).toBeInTheDocument();
+    expect(screen.getByText('Primary')).toBeInTheDocument();
   });
 });

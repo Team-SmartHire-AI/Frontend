@@ -1,5 +1,11 @@
 import { createBrowserRouter } from 'react-router-dom';
-import { AdminProfilePage } from '../features/admin';
+import {
+  AdminProfilePage,
+  CompanyDetailsPage,
+  CompanyJobsPage,
+  CompanyVerificationPage,
+} from '../features/admin';
+import { OrganizationProfilePage } from '../features/organization';
 import {
   CandidateRegister,
   ForgotPasswordPage,
@@ -9,12 +15,13 @@ import {
   ResetPasswordPage,
   VerifyOtpPage,
 } from '../features/auth';
-import { AdminLayout } from '../layouts';
-import { HomePage } from '../pages/HomePage';
-import { ResumesPageWithStaticShell } from '../features/resume';
+import { CandidateDashboard } from '../features/candidate/CandidateDashboard';
+import { ResumesPage } from '../features/resume';
+import { AdminLayout, OrganizationLayout } from '../layouts';
 import { AdminLoginPage } from '../features/auth/pages/AdminLoginPage';
 import { AdminDashboard } from '../features/auth/pages/AdminDashboard';
 import { AdminRouteGuard } from './AdminRouteGuard';
+import { RecruiterRouteGuard, RoleHomeRoute } from './RecruiterRouteGuard';
 import {
   CandidateRouteGuard,
   GuestOnlyRoute,
@@ -34,6 +41,23 @@ export const router = createBrowserRouter([
         element: <AdminLayout />,
         children: [
           { path: ROUTES.ADMIN_PROFILE, element: <AdminProfilePage /> },
+          { path: ROUTES.ADMIN_COMPANIES, element: <CompanyVerificationPage /> },
+          { path: ROUTES.ADMIN_COMPANY_DETAILS, element: <CompanyDetailsPage /> },
+          { path: ROUTES.ADMIN_COMPANY_JOBS, element: <CompanyJobsPage /> },
+        ],
+      },
+    ],
+  },
+  {
+    element: <RecruiterRouteGuard />,
+    children: [
+      {
+        element: <OrganizationLayout />,
+        children: [
+          {
+            path: ROUTES.ORGANIZATION_PROFILE,
+            element: <OrganizationProfilePage />,
+          },
         ],
       },
     ],
@@ -42,17 +66,36 @@ export const router = createBrowserRouter([
     path: ROUTES.HOME,
     element: (
       <ProtectedRoute>
-        <HomePage />
+        <RoleHomeRoute />
       </ProtectedRoute>
     ),
-  },
-  {
-    path: ROUTES.RESUMES,
-    element: (
-      <CandidateRouteGuard>
-        <ResumesPageWithStaticShell />
-      </CandidateRouteGuard>
-    ),
+    children: [
+      { index: true, element: <CandidateDashboard /> },
+      {
+        path: ROUTES.CANDIDATE_RESUMES,
+        element: (
+          <CandidateRouteGuard>
+            <main className="p-4 sm:p-8">
+              <div className="mx-auto max-w-6xl">
+                <ResumesPage />
+              </div>
+            </main>
+          </CandidateRouteGuard>
+        ),
+      },
+      // Reserved destinations render only the shared candidate layout.
+      ...[
+        ROUTES.CANDIDATE_JOBS,
+        ROUTES.CANDIDATE_APPLICATIONS,
+        ROUTES.CANDIDATE_SAVED_JOBS,
+        ROUTES.CANDIDATE_INTERVIEWS,
+        ROUTES.CANDIDATE_PROFILE,
+        ROUTES.CANDIDATE_NOTIFICATIONS,
+        ROUTES.CANDIDATE_SETTINGS,
+        ROUTES.CANDIDATE_HELP,
+        ROUTES.CANDIDATE_PRACTICE,
+      ].map((path) => ({ path, element: null })),
+    ],
   },
   {
     path: ROUTES.LOGIN,

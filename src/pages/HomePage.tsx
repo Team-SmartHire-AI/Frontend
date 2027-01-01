@@ -22,7 +22,7 @@ export const HomePage = () => {
       <div className="flex flex-wrap items-center justify-center gap-3">
         {user?.role === 'CANDIDATE' && (
           <Link
-            to={ROUTES.RESUMES}
+            to={ROUTES.CANDIDATE_RESUMES}
             className="inline-flex items-center justify-center rounded-lg bg-[#5948ce] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#4636b2]"
           >
             Manage resumes
