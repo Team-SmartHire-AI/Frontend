@@ -23,3 +23,15 @@ export const CANDIDATE_DASHBOARD_STEPS = [
   ['Upload your resume', 'Keep your CV up to date', FileUp, ROUTES.CANDIDATE_RESUMES],
   ['Practice an interview', 'Build confidence with AI', Mic, ROUTES.CANDIDATE_PRACTICE],
 ] as const;
+
+export const DASHBOARD_FAILURES: Partial<Record<number, string>> = {
+  401: 'Your session has expired. Please sign in again.',
+  403: 'This dashboard requires an active candidate account.',
+  429: 'Too many requests. Please wait before refreshing.',
+  500: 'The dashboard encountered an error. Please try again.',
+  502: 'A required dashboard service is unavailable.',
+  503: 'The dashboard is temporarily unavailable.',
+  504: 'The dashboard took too long to respond. Please retry.',
+};
+
+export const DASHBOARD_UNAVAILABLE = 'Dashboard data is unavailable. Please try refreshing later.';

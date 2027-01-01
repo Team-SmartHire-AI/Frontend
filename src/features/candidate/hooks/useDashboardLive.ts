@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAppSelector } from '../../../store/hooks';
 import { API_ENDPOINTS } from '../../../services/api/endpoints';
 
 export function useDashboardLive(reload: () => void) {
   const token = useAppSelector((state) => state.auth.accessToken);
-  const [connected, setConnected] = useState(false);
+  const [connectedToken, setConnectedToken] = useState<string>();
+  const reconnecting = useRef(false);
   useEffect(() => {
     if (!token) return;
     let stopped = false;
@@ -32,17 +33,24 @@ export function useDashboardLive(reload: () => void) {
         try {
           const { type } = JSON.parse(event.data);
           if (type === 'dashboard.connected') {
-            setConnected(true);
-            if (attempts) refresh();
+            setConnectedToken(token ?? undefined);
+            if (attempts || reconnecting.current) refresh();
+            reconnecting.current = true;
             attempts = 0;
           } else if (type === 'dashboard.updated') refresh();
         } catch {
           socket?.close();
         }
       };
-      socket.onclose = () => {
+      socket.onclose = (event) => {
         if (stopped) return;
-        setConnected(false);
+        setConnectedToken(undefined);
+        // A rejected credential must not be replayed. Axios owns session recovery.
+        if (event.code === 1008) {
+          reconnecting.current = true;
+          refresh();
+          return;
+        }
         retry = window.setTimeout(connect, Math.min(30000, 1000 * 2 ** attempts++));
       };
     }
@@ -58,5 +66,5 @@ export function useDashboardLive(reload: () => void) {
       socket?.close();
     };
   }, [token, reload]);
-  return connected && !!token;
+  return !!token && connectedToken === token;
 }

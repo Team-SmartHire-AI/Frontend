@@ -7,6 +7,7 @@ import { details, range, summarize, upcoming } from './activity';
 import { ActivityList } from './ActivityList';
 import {
   CANDIDATE_DASHBOARD_COLORS,
+  DASHBOARD_UNAVAILABLE,
   CANDIDATE_DASHBOARD_METRICS,
   CANDIDATE_DASHBOARD_STEPS,
 } from './constants/dashboard.constants';
@@ -17,7 +18,7 @@ const caption = 'mt-1 text-xs text-[#607097]';
 const badge = 'rounded-full bg-[#e6f6f1] px-3 py-1.5 text-[11px] font-semibold text-[#08765c]';
 
 export function CandidateDashboard() {
-  const { data, pending, refreshing, connected, reload } = useCandidateDashboard();
+  const { data, failure, pending, refreshing, connected, reload } = useCandidateDashboard();
   const status = useAppSelector((state) => state.auth.user?.status);
   const { months, counts, maximum } = summarize(data.applications ?? []);
   const scheduled = data.interviews && upcoming(data.interviews);
@@ -65,7 +66,7 @@ export function CandidateDashboard() {
       )}
       {!pending && !data.user && (
         <p role="status" className="mb-5 text-sm text-slate-600">
-          Dashboard data is unavailable. Please try refreshing later.
+          {failure?.message ?? DASHBOARD_UNAVAILABLE}
         </p>
       )}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_29%] xl:gap-8">
