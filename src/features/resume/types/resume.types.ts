@@ -27,6 +27,9 @@ export interface ResumeListData {
 export type ResumeSortOrder = 'newest' | 'oldest';
 
 export interface ResumeState {
+  sessionVersion: number;
+  ownerId: string | null;
+  activeRequests: Record<string, number>;
   resumes: ResumeItem[];
   currentResume: ResumeItem | null;
   rules: ResumeRules;
@@ -40,4 +43,32 @@ export interface ResumeState {
   downloadingId: string | null;
   error: string | null;
   successMessage: string | null;
+}
+
+export interface ResumeCardProps {
+  resume: ResumeItem;
+  isReplacing?: boolean;
+  isActivating?: boolean;
+  isDeleting?: boolean;
+  isDownloading?: boolean;
+  isMutating?: boolean;
+  onSetPrimary: (resumeId: string) => void;
+  onView: (resume: ResumeItem) => void;
+  onReplace: (resume: ResumeItem) => void;
+  onDelete: (resume: ResumeItem) => void;
+}
+
+export interface ResumeUploadModalProps {
+  isOpen: boolean;
+  rules: ResumeRules;
+  replaceTarget: ResumeItem | null;
+  submitting: boolean;
+  error: string | null;
+  onClose: () => void;
+  onSubmitFile: (file: File) => Promise<boolean>;
+}
+
+export interface ResumeThunkError {
+  message: string;
+  kind: 'denied' | 'request' | 'stale';
 }

@@ -1,11 +1,7 @@
-import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAppSelector } from '../store/hooks';
 import { ROUTES } from './routes';
-
-interface GuardProps {
-  children: ReactNode;
-}
+import type { GuardProps } from './types/guard.types';
 
 export const ProtectedRoute = ({ children }: GuardProps) => {
   const { isAuthenticated, accessToken, user } = useAppSelector((state) => state.auth);

@@ -6,12 +6,7 @@ import type {
   ResumeListData,
   ResumeRules,
 } from '../types/resume.types';
-
-function buildResumeFormData(file: File): FormData {
-  const formData = new FormData();
-  formData.append('file', file);
-  return formData;
-}
+import { buildResumeFormData } from '../utils/resumeFormData';
 
 export const resumeService = {
   async getRules(
@@ -31,11 +26,15 @@ export const resumeService = {
     return response.data;
   },
 
-  async uploadResume(file: File): Promise<ApiResponse<{ resume: ResumeItem }>> {
+  async uploadResume(
+    file: File,
+    signal?: AbortSignal,
+  ): Promise<ApiResponse<{ resume: ResumeItem }>> {
     const response = await axiosInstance.post<
       ApiResponse<{ resume: ResumeItem }>
     >(API_ENDPOINTS.RESUMES.BASE, buildResumeFormData(file), {
       headers: { 'Content-Type': 'multipart/form-data' },
+      signal,
     });
     return response.data;
   },
@@ -43,27 +42,34 @@ export const resumeService = {
   async replaceResume(
     resumeId: string,
     file: File,
+    signal?: AbortSignal,
   ): Promise<ApiResponse<{ resume: ResumeItem }>> {
     const response = await axiosInstance.put<
       ApiResponse<{ resume: ResumeItem }>
     >(API_ENDPOINTS.RESUMES.BY_ID(resumeId), buildResumeFormData(file), {
       headers: { 'Content-Type': 'multipart/form-data' },
+      signal,
     });
     return response.data;
   },
 
   async activateResume(
     resumeId: string,
+    signal?: AbortSignal,
   ): Promise<ApiResponse<{ resume: ResumeItem }>> {
     const response = await axiosInstance.patch<
       ApiResponse<{ resume: ResumeItem }>
-    >(API_ENDPOINTS.RESUMES.ACTIVATE(resumeId));
+    >(API_ENDPOINTS.RESUMES.ACTIVATE(resumeId), undefined, { signal });
     return response.data;
   },
 
-  async deleteResume(resumeId: string): Promise<ApiResponse<null>> {
+  async deleteResume(
+    resumeId: string,
+    signal?: AbortSignal,
+  ): Promise<ApiResponse<null>> {
     const response = await axiosInstance.delete<ApiResponse<null>>(
       API_ENDPOINTS.RESUMES.BY_ID(resumeId),
+      { signal },
     );
     return response.data;
   },

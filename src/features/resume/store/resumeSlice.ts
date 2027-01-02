@@ -17,6 +17,9 @@ import {
 } from './resumeThunk';
 
 const initialState: ResumeState = {
+  sessionVersion: 0,
+  ownerId: null,
+  activeRequests: {},
   resumes: [],
   currentResume: null,
   rules: DEFAULT_RESUME_RULES,
@@ -31,6 +34,23 @@ const initialState: ResumeState = {
   error: null,
   successMessage: null,
 };
+
+function resetForNewSession(state: ResumeState): ResumeState {
+  return {
+    ...initialState,
+    sessionVersion: state.sessionVersion + 1,
+  };
+}
+
+function trackRequest(state: ResumeState, requestId: string): void {
+  state.activeRequests[requestId] = state.sessionVersion;
+}
+
+function consumeCurrentSessionRequest(state: ResumeState, requestId: string): boolean {
+  const startedInSession = state.activeRequests[requestId];
+  delete state.activeRequests[requestId];
+  return startedInSession !== undefined && startedInSession === state.sessionVersion;
+}
 
 const resumeSlice = createSlice({
   name: 'resume',
@@ -51,18 +71,21 @@ const resumeSlice = createSlice({
     setDownloadingResumeId(state, action: { payload: string | null }) {
       state.downloadingId = action.payload;
     },
-    resetResumeState() {
-      return initialState;
+    resetResumeState(state) {
+      return resetForNewSession(state);
     },
   },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchResumesThunk.pending, (state) => {
+      .addCase(fetchResumesThunk.pending, (state, action) => {
+        trackRequest(state, action.meta.requestId);
         state.loading = true;
         state.error = null;
       })
       .addCase(fetchResumesThunk.fulfilled, (state, action) => {
+        if (!consumeCurrentSessionRequest(state, action.meta.requestId)) return;
         state.loading = false;
+        state.ownerId = action.payload.ownerId;
         state.resumes = action.payload.list.resumes;
         state.currentResume = action.payload.list.currentResume;
         state.totalCount = action.payload.list.totalCount;
@@ -71,18 +94,21 @@ const resumeSlice = createSlice({
         state.error = null;
       })
       .addCase(fetchResumesThunk.rejected, (state, action) => {
-        if (action.meta.aborted) return;
+        if (!consumeCurrentSessionRequest(state, action.meta.requestId)) return;
+        if (action.meta.aborted || action.payload?.kind === 'stale') return;
         state.loading = false;
         state.error =
           action.payload?.message ??
           'Unable to load your resumes. Please try again.';
       })
-      .addCase(uploadResumeThunk.pending, (state) => {
+      .addCase(uploadResumeThunk.pending, (state, action) => {
+        trackRequest(state, action.meta.requestId);
         state.uploading = true;
         state.error = null;
         state.successMessage = null;
       })
       .addCase(uploadResumeThunk.fulfilled, (state, action) => {
+        if (!consumeCurrentSessionRequest(state, action.meta.requestId)) return;
         state.uploading = false;
         const created = action.payload;
         if (created.isCurrent) {
@@ -97,16 +123,20 @@ const resumeSlice = createSlice({
         state.successMessage = `"${created.fileName}" uploaded and set as your primary resume.`;
       })
       .addCase(uploadResumeThunk.rejected, (state, action) => {
+        if (!consumeCurrentSessionRequest(state, action.meta.requestId)) return;
+        if (action.meta.aborted || action.payload?.kind === 'stale') return;
         state.uploading = false;
         state.error =
           action.payload?.message ?? 'Failed to upload resume. Please try again.';
       })
       .addCase(replaceResumeThunk.pending, (state, action) => {
+        trackRequest(state, action.meta.requestId);
         state.replacingId = action.meta.arg.resumeId;
         state.error = null;
         state.successMessage = null;
       })
       .addCase(replaceResumeThunk.fulfilled, (state, action) => {
+        if (!consumeCurrentSessionRequest(state, action.meta.requestId)) return;
         state.replacingId = null;
         const { previousId, resume } = action.payload;
         state.resumes = state.resumes
@@ -120,17 +150,21 @@ const resumeSlice = createSlice({
         state.successMessage = `Resume replaced with "${resume.fileName}".`;
       })
       .addCase(replaceResumeThunk.rejected, (state, action) => {
+        if (!consumeCurrentSessionRequest(state, action.meta.requestId)) return;
+        if (action.meta.aborted || action.payload?.kind === 'stale') return;
         state.replacingId = null;
         state.error =
           action.payload?.message ??
           'Failed to replace resume. Your previous resume is still active.';
       })
       .addCase(activateResumeThunk.pending, (state, action) => {
+        trackRequest(state, action.meta.requestId);
         state.activatingId = action.meta.arg;
         state.error = null;
         state.successMessage = null;
       })
       .addCase(activateResumeThunk.fulfilled, (state, action) => {
+        if (!consumeCurrentSessionRequest(state, action.meta.requestId)) return;
         state.activatingId = null;
         const active = action.payload;
         state.resumes = state.resumes.map((item) => ({
@@ -141,17 +175,21 @@ const resumeSlice = createSlice({
         state.successMessage = `"${active.fileName}" is now your primary resume.`;
       })
       .addCase(activateResumeThunk.rejected, (state, action) => {
+        if (!consumeCurrentSessionRequest(state, action.meta.requestId)) return;
+        if (action.meta.aborted || action.payload?.kind === 'stale') return;
         state.activatingId = null;
         state.error =
           action.payload?.message ??
           'Failed to set primary resume. Please try again.';
       })
       .addCase(deleteResumeThunk.pending, (state, action) => {
+        trackRequest(state, action.meta.requestId);
         state.deletingId = action.meta.arg;
         state.error = null;
         state.successMessage = null;
       })
       .addCase(deleteResumeThunk.fulfilled, (state, action) => {
+        if (!consumeCurrentSessionRequest(state, action.meta.requestId)) return;
         state.deletingId = null;
         const deletedId = action.payload;
         state.resumes = state.resumes.filter((item) => item.id !== deletedId);
@@ -162,21 +200,31 @@ const resumeSlice = createSlice({
         state.successMessage = 'Resume deleted successfully.';
       })
       .addCase(deleteResumeThunk.rejected, (state, action) => {
+        if (!consumeCurrentSessionRequest(state, action.meta.requestId)) return;
+        if (action.meta.aborted || action.payload?.kind === 'stale') return;
         state.deletingId = null;
         state.error =
           action.payload?.message ?? 'Failed to delete resume. Please try again.';
       })
-      // Centralized cleanup across session termination or account changes
-      .addCase(logout, () => initialState)
-      .addCase(adminSignedIn, () => initialState)
-      .addCase(loginThunk.fulfilled, () => initialState)
-      .addCase(logoutThunk.fulfilled, () => initialState)
-      .addCase(logoutThunk.rejected, () => initialState)
-      .addCase(resetPasswordThunk.fulfilled, () => initialState)
-      .addCase(refreshSessionThunk.fulfilled, (state) => state)
+      // Centralized cleanup across session termination or account changes.
+      // Incrementing sessionVersion guarantees pending responses from an older
+      // session are discarded instead of repopulating the next user's state.
+      .addCase(logout, resetForNewSession)
+      .addCase(adminSignedIn, resetForNewSession)
+      .addCase(loginThunk.fulfilled, resetForNewSession)
+      .addCase(logoutThunk.fulfilled, resetForNewSession)
+      .addCase(logoutThunk.rejected, resetForNewSession)
+      .addCase(resetPasswordThunk.fulfilled, resetForNewSession)
+      .addCase(refreshSessionThunk.fulfilled, (state, action) => {
+        if (state.ownerId && state.ownerId !== action.payload.user.id) {
+          return resetForNewSession(state);
+        }
+        state.ownerId = action.payload.user.id;
+        return state;
+      })
       .addCase(refreshSessionThunk.rejected, (state, action) => {
         if (action.payload === 'denied') {
-          return initialState;
+          return resetForNewSession(state);
         }
         return state;
       });

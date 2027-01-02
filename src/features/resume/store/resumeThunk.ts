@@ -10,11 +10,34 @@ import type {
   ResumeItem,
   ResumeListData,
   ResumeRules,
+  ResumeState,
+  ResumeThunkError,
 } from '../types/resume.types';
 
-export interface ResumeThunkError {
-  message: string;
-  kind: 'denied' | 'request';
+interface ResumeThunkState {
+  auth: {
+    sessionGeneration: number;
+    user: { id: string } | null;
+  };
+  resume: Pick<
+    ResumeState,
+    'uploading' | 'replacingId' | 'activatingId' | 'deletingId'
+  >;
+}
+
+function isResumeMutating(state: ResumeThunkState): boolean {
+  const { uploading, replacingId, activatingId, deletingId } = state.resume;
+  return (
+    uploading ||
+    Boolean(replacingId) ||
+    Boolean(activatingId) ||
+    Boolean(deletingId)
+  );
+}
+
+interface ThunkConfig {
+  state: ResumeThunkState;
+  rejectValue: ResumeThunkError;
 }
 
 function isNormalizedApiError(error: unknown): error is NormalizedApiError {
@@ -42,12 +65,36 @@ function extractErrorMessage(error: unknown, fallbackMessage: string): string {
   return fallbackMessage;
 }
 
+function isSessionStale(
+  getState: () => ResumeThunkState,
+  startSession: number,
+  startUserId: string | null,
+): boolean {
+  const { sessionGeneration, user } = getState().auth;
+  return sessionGeneration !== startSession || (user?.id ?? null) !== startUserId;
+}
+
+function staleError(): ResumeThunkError {
+  return {
+    message: 'Session changed',
+    kind: 'stale',
+  };
+}
+
 function handleThunkError(
   error: unknown,
   fallbackMessage: string,
   dispatch: (action: unknown) => unknown,
+  getState: () => ResumeThunkState,
+  startSession: number,
+  startUserId: string | null,
   rejectWithValue: (value: ResumeThunkError) => unknown,
 ) {
+  // Never mutate auth or resume state for a request from an older session.
+  if (isSessionStale(getState, startSession, startUserId)) {
+    return rejectWithValue(staleError());
+  }
+
   if (isAccessDenied(error)) {
     dispatch(logout());
     return rejectWithValue({
@@ -55,6 +102,7 @@ function handleThunkError(
       kind: 'denied',
     });
   }
+
   return rejectWithValue({
     message: extractErrorMessage(error, fallbackMessage),
     kind: 'request',
@@ -62,10 +110,13 @@ function handleThunkError(
 }
 
 export const fetchResumesThunk = createAsyncThunk<
-  { list: ResumeListData; rules: ResumeRules },
+  { list: ResumeListData; rules: ResumeRules; ownerId: string | null },
   void,
-  { rejectValue: ResumeThunkError }
->('resume/fetchAll', async (_, { dispatch, rejectWithValue, signal }) => {
+  ThunkConfig
+>('resume/fetchAll', async (_, { dispatch, getState, rejectWithValue, signal }) => {
+  const startSession = getState().auth.sessionGeneration;
+  const startUserId = getState().auth.user?.id ?? null;
+
   try {
     const [listResponse, rulesResponse] = await Promise.all([
       resumeService.listResumes(signal),
@@ -73,15 +124,24 @@ export const fetchResumesThunk = createAsyncThunk<
         data: { rules: DEFAULT_RESUME_RULES },
       })),
     ]);
+
+    if (isSessionStale(getState, startSession, startUserId)) {
+      return rejectWithValue(staleError());
+    }
+
     return {
       list: listResponse.data,
       rules: rulesResponse.data.rules,
+      ownerId: startUserId,
     };
   } catch (error) {
     return handleThunkError(
       error,
       'Unable to load your resumes. Please try again.',
       dispatch,
+      getState,
+      startSession,
+      startUserId,
       rejectWithValue,
     ) as ReturnType<typeof rejectWithValue>;
   }
@@ -90,71 +150,134 @@ export const fetchResumesThunk = createAsyncThunk<
 export const uploadResumeThunk = createAsyncThunk<
   ResumeItem,
   File,
-  { rejectValue: ResumeThunkError }
->('resume/upload', async (file, { dispatch, rejectWithValue }) => {
-  try {
-    const response = await resumeService.uploadResume(file);
-    return response.data.resume;
-  } catch (error) {
-    return handleThunkError(
-      error,
-      'Failed to upload resume. Please try again.',
-      dispatch,
-      rejectWithValue,
-    ) as ReturnType<typeof rejectWithValue>;
-  }
-});
+  ThunkConfig
+>(
+  'resume/upload',
+  async (file, { dispatch, getState, rejectWithValue, signal }) => {
+    const startSession = getState().auth.sessionGeneration;
+    const startUserId = getState().auth.user?.id ?? null;
+
+    try {
+      const response = await resumeService.uploadResume(file, signal);
+      if (isSessionStale(getState, startSession, startUserId)) {
+        return rejectWithValue(staleError());
+      }
+      return response.data.resume;
+    } catch (error) {
+      return handleThunkError(
+        error,
+        'Failed to upload resume. Please try again.',
+        dispatch,
+        getState,
+        startSession,
+        startUserId,
+        rejectWithValue,
+      ) as ReturnType<typeof rejectWithValue>;
+    }
+  },
+  {
+    condition: (_, { getState }) => !isResumeMutating(getState()),
+  },
+);
 
 export const replaceResumeThunk = createAsyncThunk<
   { previousId: string; resume: ResumeItem },
   { resumeId: string; file: File },
-  { rejectValue: ResumeThunkError }
->('resume/replace', async ({ resumeId, file }, { dispatch, rejectWithValue }) => {
-  try {
-    const response = await resumeService.replaceResume(resumeId, file);
-    return { previousId: resumeId, resume: response.data.resume };
-  } catch (error) {
-    return handleThunkError(
-      error,
-      'Failed to replace resume. Your previous resume is still active.',
-      dispatch,
-      rejectWithValue,
-    ) as ReturnType<typeof rejectWithValue>;
-  }
-});
+  ThunkConfig
+>(
+  'resume/replace',
+  async (
+    { resumeId, file },
+    { dispatch, getState, rejectWithValue, signal },
+  ) => {
+    const startSession = getState().auth.sessionGeneration;
+    const startUserId = getState().auth.user?.id ?? null;
+
+    try {
+      const response = await resumeService.replaceResume(resumeId, file, signal);
+      if (isSessionStale(getState, startSession, startUserId)) {
+        return rejectWithValue(staleError());
+      }
+      return { previousId: resumeId, resume: response.data.resume };
+    } catch (error) {
+      return handleThunkError(
+        error,
+        'Failed to replace resume. Your previous resume is still active.',
+        dispatch,
+        getState,
+        startSession,
+        startUserId,
+        rejectWithValue,
+      ) as ReturnType<typeof rejectWithValue>;
+    }
+  },
+  {
+    condition: (_, { getState }) => !isResumeMutating(getState()),
+  },
+);
 
 export const activateResumeThunk = createAsyncThunk<
   ResumeItem,
   string,
-  { rejectValue: ResumeThunkError }
->('resume/activate', async (resumeId, { dispatch, rejectWithValue }) => {
-  try {
-    const response = await resumeService.activateResume(resumeId);
-    return response.data.resume;
-  } catch (error) {
-    return handleThunkError(
-      error,
-      'Failed to set primary resume. Please try again.',
-      dispatch,
-      rejectWithValue,
-    ) as ReturnType<typeof rejectWithValue>;
-  }
-});
+  ThunkConfig
+>(
+  'resume/activate',
+  async (resumeId, { dispatch, getState, rejectWithValue, signal }) => {
+    const startSession = getState().auth.sessionGeneration;
+    const startUserId = getState().auth.user?.id ?? null;
+
+    try {
+      const response = await resumeService.activateResume(resumeId, signal);
+      if (isSessionStale(getState, startSession, startUserId)) {
+        return rejectWithValue(staleError());
+      }
+      return response.data.resume;
+    } catch (error) {
+      return handleThunkError(
+        error,
+        'Failed to set primary resume. Please try again.',
+        dispatch,
+        getState,
+        startSession,
+        startUserId,
+        rejectWithValue,
+      ) as ReturnType<typeof rejectWithValue>;
+    }
+  },
+  {
+    condition: (_, { getState }) => !isResumeMutating(getState()),
+  },
+);
 
 export const deleteResumeThunk = createAsyncThunk<
   string,
   string,
-  { rejectValue: ResumeThunkError }
->('resume/delete', async (resumeId, { dispatch, rejectWithValue }) => {
-  try {
-    await resumeService.deleteResume(resumeId);
-    return resumeId;
-  } catch (error) {
-    return handleThunkError(
-      error,
-      'Failed to delete resume. Please try again.',
-      dispatch,
-      rejectWithValue,
-    ) as ReturnType<typeof rejectWithValue>;
-  }
-});
+  ThunkConfig
+>(
+  'resume/delete',
+  async (resumeId, { dispatch, getState, rejectWithValue, signal }) => {
+    const startSession = getState().auth.sessionGeneration;
+    const startUserId = getState().auth.user?.id ?? null;
+
+    try {
+      await resumeService.deleteResume(resumeId, signal);
+      if (isSessionStale(getState, startSession, startUserId)) {
+        return rejectWithValue(staleError());
+      }
+      return resumeId;
+    } catch (error) {
+      return handleThunkError(
+        error,
+        'Failed to delete resume. Please try again.',
+        dispatch,
+        getState,
+        startSession,
+        startUserId,
+        rejectWithValue,
+      ) as ReturnType<typeof rejectWithValue>;
+    }
+  },
+  {
+    condition: (_, { getState }) => !isResumeMutating(getState()),
+  },
+);

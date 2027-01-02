@@ -1,42 +1,9 @@
+import { DocumentIcon } from '../../../layouts/icons';
 import {
   formatResumeDate,
   formatResumeSize,
 } from '../constants/resume.constants';
-import type { ResumeItem } from '../types/resume.types';
-
-interface ResumeCardProps {
-  resume: ResumeItem;
-  isReplacing?: boolean;
-  isActivating?: boolean;
-  isDeleting?: boolean;
-  isDownloading?: boolean;
-  onSetPrimary: (resumeId: string) => void;
-  onView: (resume: ResumeItem) => void;
-  onReplace: (resume: ResumeItem) => void;
-  onDelete: (resume: ResumeItem) => void;
-}
-
-const DocumentIcon = () => (
-  <svg
-    className="h-5 w-5"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.8"
-    aria-hidden="true"
-  >
-    <path
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      d="M7 3.75h6.75L18.25 8.25v12a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5V5.25a1.5 1.5 0 0 1 1.5-1.5Z"
-    />
-    <path
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      d="M13.5 3.75V8.5h4.75M8.75 12.75h6.5M8.75 16h4.5"
-    />
-  </svg>
-);
+import type { ResumeCardProps } from '../types/resume.types';
 
 export const ResumeCard = ({
   resume,
@@ -44,12 +11,14 @@ export const ResumeCard = ({
   isActivating = false,
   isDeleting = false,
   isDownloading = false,
+  isMutating = false,
   onSetPrimary,
   onView,
   onReplace,
   onDelete,
 }: ResumeCardProps) => {
   const isBusy = isReplacing || isActivating || isDeleting || isDownloading;
+  const isMutationDisabled = isBusy || isMutating;
   const isInfected = resume.scanStatus === 'INFECTED';
 
   return (
@@ -98,7 +67,7 @@ export const ResumeCard = ({
           {!resume.isCurrent && (
             <button
               type="button"
-              disabled={isBusy}
+              disabled={isMutationDisabled || isInfected}
               onClick={() => onSetPrimary(resume.id)}
               className="cursor-pointer whitespace-nowrap py-1 text-xs font-semibold text-[#64748b] transition-colors hover:text-[#5948ce] disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -117,7 +86,7 @@ export const ResumeCard = ({
 
           <button
             type="button"
-            disabled={isBusy}
+            disabled={isMutationDisabled}
             onClick={() => onReplace(resume)}
             className="cursor-pointer whitespace-nowrap py-1 text-xs font-semibold text-[#5948ce] transition-colors hover:text-[#4636b2] disabled:cursor-not-allowed disabled:opacity-50"
           >
@@ -126,7 +95,7 @@ export const ResumeCard = ({
 
           <button
             type="button"
-            disabled={isBusy}
+            disabled={isMutationDisabled}
             onClick={() => onDelete(resume)}
             className="cursor-pointer whitespace-nowrap py-1 text-xs font-semibold text-[#94a3b8] transition-colors hover:text-[#dc2626] disabled:cursor-not-allowed disabled:opacity-50"
           >

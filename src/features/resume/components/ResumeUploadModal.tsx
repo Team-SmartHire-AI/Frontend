@@ -1,3 +1,4 @@
+import { CloudUpload, X } from 'lucide-react';
 import {
   useRef,
   useState,
@@ -10,39 +11,7 @@ import {
   formatMaxSizeLabel,
   formatResumeSize,
 } from '../constants/resume.constants';
-import type { ResumeItem, ResumeRules } from '../types/resume.types';
-
-interface ResumeUploadModalProps {
-  isOpen: boolean;
-  rules: ResumeRules;
-  replaceTarget: ResumeItem | null;
-  submitting: boolean;
-  error: string | null;
-  onClose: () => void;
-  onSubmitFile: (file: File) => Promise<boolean>;
-}
-
-const UploadCloudIcon = () => (
-  <svg
-    className="h-6 w-6 text-[#5948ce]"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.8"
-    aria-hidden="true"
-  >
-    <path
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      d="M12 16V7m0 0-3.5 3.5M12 7l3.5 3.5M4.75 16.25a3.75 3.75 0 0 1 1.4-7.24 5.25 5.25 0 0 1 10.17-.92 3.5 3.5 0 0 1 2.93 5.91"
-    />
-    <path
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      d="M7.5 19.25h9"
-    />
-  </svg>
-);
+import type { ResumeUploadModalProps } from '../types/resume.types';
 
 export const ResumeUploadModal = ({
   isOpen,
@@ -129,20 +98,7 @@ export const ResumeUploadModal = ({
             aria-label="Close modal"
             className="cursor-pointer rounded-lg p-1 text-[#94a3b8] transition-colors hover:bg-[#f3f5fa] hover:text-[#101b35] disabled:opacity-50"
           >
-            <svg
-              className="h-5 w-5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              aria-hidden="true"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M6 18 18 6M6 6l12 12"
-              />
-            </svg>
+            <X className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -175,7 +131,11 @@ export const ResumeUploadModal = ({
           }`}
         >
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#f0eeff]">
-            <UploadCloudIcon />
+            <CloudUpload
+              className="h-6 w-6 text-[#5948ce]"
+              strokeWidth={1.8}
+              aria-hidden="true"
+            />
           </div>
 
           {selectedFile ? (

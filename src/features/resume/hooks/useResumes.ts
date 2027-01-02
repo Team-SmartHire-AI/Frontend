@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../../store/hooks';
 import { validateResumeFile } from '../constants/resume.constants';
 import { resumeService } from '../services/resume.service';
@@ -34,6 +34,14 @@ export const useResumes = () => {
     error,
     successMessage,
   } = useAppSelector((state) => state.resume);
+  const sessionGeneration = useAppSelector(
+    (state) => state.auth.sessionGeneration,
+  );
+  const sessionGenerationRef = useRef(sessionGeneration);
+
+  useEffect(() => {
+    sessionGenerationRef.current = sessionGeneration;
+  }, [sessionGeneration]);
 
   const [sortOrder, setSortOrder] = useState<ResumeSortOrder>('newest');
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
@@ -61,6 +69,11 @@ export const useResumes = () => {
 
   const remainingSlots = Math.max(0, maxResumesPerUser - totalCount);
   const isLimitReached = remainingSlots === 0;
+  const isMutating =
+    uploading ||
+    Boolean(replacingId) ||
+    Boolean(activatingId) ||
+    Boolean(deletingId);
 
   const retryFetch = useCallback(() => {
     void dispatch(fetchResumesThunk());
@@ -71,20 +84,22 @@ export const useResumes = () => {
   }, []);
 
   const openUploadModal = useCallback(() => {
+    if (isMutating) return;
     setReplaceTarget(null);
     setModalError(null);
     dispatch(clearResumeError());
     setUploadModalOpen(true);
-  }, [dispatch]);
+  }, [dispatch, isMutating]);
 
   const openReplaceModal = useCallback(
     (resume: ResumeItem) => {
+      if (isMutating) return;
       setReplaceTarget(resume);
       setModalError(null);
       dispatch(clearResumeError());
       setUploadModalOpen(true);
     },
-    [dispatch],
+    [dispatch, isMutating],
   );
 
   const closeUploadModal = useCallback(() => {
@@ -95,6 +110,7 @@ export const useResumes = () => {
 
   const submitFile = useCallback(
     async (file: File) => {
+      if (isMutating) return false;
       const validationError = validateResumeFile(file, rules);
       if (validationError) {
         setModalError(validationError);
@@ -125,22 +141,34 @@ export const useResumes = () => {
         return false;
       }
     },
-    [dispatch, replaceTarget, rules],
+    [dispatch, isMutating, replaceTarget, rules],
   );
 
   const handleSetPrimary = useCallback(
     (resumeId: string) => {
+      if (isMutating) return;
+      const target = resumes.find((item) => item.id === resumeId);
+      if (target?.scanStatus === 'INFECTED') {
+        dispatch(
+          setResumeError(
+            'This resume is blocked for security reasons and cannot be set as primary.',
+          ),
+        );
+        return;
+      }
       void dispatch(activateResumeThunk(resumeId));
     },
-    [dispatch],
+    [dispatch, isMutating, resumes],
   );
 
   const handleViewResume = useCallback(
     async (resume: ResumeItem) => {
+      const startSession = sessionGenerationRef.current;
       dispatch(setDownloadingResumeId(resume.id));
       dispatch(clearResumeError());
       try {
         const blob = await resumeService.downloadResume(resume.id);
+        if (sessionGenerationRef.current !== startSession) return;
         const objectUrl = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = objectUrl;
@@ -150,6 +178,7 @@ export const useResumes = () => {
         link.remove();
         URL.revokeObjectURL(objectUrl);
       } catch {
+        if (sessionGenerationRef.current !== startSession) return;
         dispatch(
           setResumeError(
             resume.scanStatus === 'INFECTED'
@@ -158,22 +187,28 @@ export const useResumes = () => {
           ),
         );
       } finally {
-        dispatch(setDownloadingResumeId(null));
+        if (sessionGenerationRef.current === startSession) {
+          dispatch(setDownloadingResumeId(null));
+        }
       }
     },
     [dispatch],
   );
 
-  const requestDelete = useCallback((resume: ResumeItem) => {
-    setDeleteTarget(resume);
-  }, []);
+  const requestDelete = useCallback(
+    (resume: ResumeItem) => {
+      if (isMutating) return;
+      setDeleteTarget(resume);
+    },
+    [isMutating],
+  );
 
   const cancelDelete = useCallback(() => {
     setDeleteTarget(null);
   }, []);
 
   const confirmDelete = useCallback(async () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget || isMutating) return;
     const wasCurrent = deleteTarget.isCurrent;
     try {
       await dispatch(deleteResumeThunk(deleteTarget.id)).unwrap();
@@ -186,7 +221,7 @@ export const useResumes = () => {
     } finally {
       setDeleteTarget(null);
     }
-  }, [deleteTarget, dispatch]);
+  }, [deleteTarget, dispatch, isMutating]);
 
   const clearError = useCallback(() => {
     dispatch(clearResumeError());
@@ -211,6 +246,7 @@ export const useResumes = () => {
     activatingId,
     deletingId,
     downloadingId,
+    isMutating,
     error,
     successMessage,
     uploadModalOpen,

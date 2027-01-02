@@ -235,9 +235,102 @@ describe('ResumesPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
     await waitFor(() => {
-      expect(mockedService.deleteResume).toHaveBeenCalledWith('res-1');
+      expect(mockedService.deleteResume).toHaveBeenCalledWith('res-1', expect.any(AbortSignal));
     });
     expect(await screen.findByText('2 of 5 used')).toBeInTheDocument();
     expect(screen.getByText('Primary')).toBeInTheDocument();
+  });
+
+  it('disables Set primary and View actions for infected resumes', async () => {
+    const infectedList: ResumeItem[] = [
+      SAMPLE_RESUMES[0],
+      { ...SAMPLE_RESUMES[1], scanStatus: 'INFECTED' },
+    ];
+    mockedService.listResumes.mockResolvedValueOnce({
+      success: true,
+      message: 'ok',
+      data: {
+        resumes: infectedList,
+        currentResume: infectedList[0],
+        totalCount: 2,
+        maxResumesPerUser: 5,
+      },
+    });
+
+    renderWithProviders(<ResumesPage />);
+    await screen.findByText('Frontend-Developer-Resume.pdf');
+
+    expect(screen.getByText('Blocked')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Set primary' })).toBeDisabled();
+    const viewButtons = screen.getAllByRole('button', { name: 'View' });
+    expect(viewButtons[1]).toBeDisabled();
+  });
+
+  it('disables all mutation controls across cards while a mutation is pending', async () => {
+    let resolveActivate!: (value: {
+      success: boolean;
+      message: string;
+      data: { resume: ResumeItem };
+    }) => void;
+    mockedService.activateResume.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveActivate = resolve;
+        }),
+    );
+
+    const { user } = renderWithProviders(<ResumesPage />);
+    await screen.findByText('Resume-1.pdf');
+
+    const setPrimaryButtons = screen.getAllByRole('button', {
+      name: 'Set primary',
+    });
+    await user.click(setPrimaryButtons[0]);
+
+    expect(await screen.findByRole('button', { name: 'Setting…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '+ Add resume' })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: /You can add 2 more resumes/i }),
+    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Set primary' })).toBeDisabled();
+    screen.getAllByRole('button', { name: 'Replace' }).forEach((button) => {
+      expect(button).toBeDisabled();
+    });
+    screen.getAllByRole('button', { name: 'Delete' }).forEach((button) => {
+      expect(button).toBeDisabled();
+    });
+    expect(mockedService.activateResume).toHaveBeenCalledTimes(1);
+    expect(mockedService.activateResume).toHaveBeenCalledWith(
+      'res-2',
+      expect.any(AbortSignal),
+    );
+
+    resolveActivate({
+      success: true,
+      message: 'ok',
+      data: { resume: { ...SAMPLE_RESUMES[1], isCurrent: true } },
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('button', { name: 'Setting…' }),
+      ).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: '+ Add resume' })).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: /You can add 2 more resumes/i }),
+    ).toBeEnabled();
+    screen.getAllByRole('button', { name: 'Replace' }).forEach((button) => {
+      expect(button).toBeEnabled();
+    });
+    screen.getAllByRole('button', { name: 'Delete' }).forEach((button) => {
+      expect(button).toBeEnabled();
+    });
+
+    const promotedCard = screen
+      .getByText('Frontend-Developer-Resume.pdf')
+      .closest('article');
+    expect(promotedCard).not.toBeNull();
+    expect(within(promotedCard!).getByText('Primary')).toBeInTheDocument();
   });
 });

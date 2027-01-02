@@ -26,6 +26,7 @@ export const ResumesPage = () => {
     activatingId,
     deletingId,
     downloadingId,
+    isMutating,
     error,
     successMessage,
     uploadModalOpen,
@@ -79,7 +80,7 @@ export const ResumesPage = () => {
             type="button"
             variant="purple"
             size="md"
-            disabled={isLimitReached || loading}
+            disabled={isLimitReached || loading || isMutating}
             onClick={openUploadModal}
             className="whitespace-nowrap"
           >
@@ -161,6 +162,7 @@ export const ResumesPage = () => {
                 type="button"
                 variant="purple"
                 size="md"
+                disabled={isMutating}
                 onClick={openUploadModal}
               >
                 + Add resume
@@ -187,6 +189,7 @@ export const ResumesPage = () => {
                 isActivating={activatingId === resume.id}
                 isDeleting={deletingId === resume.id}
                 isDownloading={downloadingId === resume.id}
+                isMutating={isMutating}
                 onSetPrimary={handleSetPrimary}
                 onView={(item) => {
                   void handleViewResume(item);
@@ -212,8 +215,9 @@ export const ResumesPage = () => {
       ) : (
         <button
           type="button"
+          disabled={isMutating}
           onClick={openUploadModal}
-          className="w-full cursor-pointer rounded-2xl border border-[#eef0f6] bg-[#fafbfe] px-4 py-3.5 text-left transition-colors hover:border-[#d5dcf0] hover:bg-white sm:px-6 sm:py-4"
+          className="w-full cursor-pointer rounded-2xl border border-[#eef0f6] bg-[#fafbfe] px-4 py-3.5 text-left transition-colors hover:border-[#d5dcf0] hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-[#eef0f6] disabled:hover:bg-[#fafbfe] sm:px-6 sm:py-4"
         >
           <p className="text-sm font-semibold text-[#101b35]">
             You can add {remainingSlots} more{' '}
