@@ -9,7 +9,7 @@ import {
 import { isNormalizedApiError } from '../../../services/api/interceptors/response.interceptor';
 import type { ApiResponse } from '../../../types/api.types';
 import { DASHBOARD_FAILURES, DASHBOARD_UNAVAILABLE } from '../constants/dashboard.constants';
-import type { Dashboard } from '../dashboard.types';
+import type { Dashboard } from '../types/dashboard.types';
 import { useDashboardLive } from './useDashboardLive';
 
 const unavailable: Dashboard = {

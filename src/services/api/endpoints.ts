@@ -11,6 +11,8 @@ export const API_ENDPOINTS = {
   },
   CANDIDATE: {
     PROFILE: '/candidate/profile',
+    EXPERIENCES: '/candidate/profile/experiences',
+    EDUCATIONS: '/candidate/profile/educations',
   },
   AUTH: {
     LOGIN: '/auth/login',

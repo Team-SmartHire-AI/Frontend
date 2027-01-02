@@ -8,9 +8,15 @@ import {
 } from '../../auth/store/authThunk';
 import type { CandidateProfileState } from '../types/candidateProfile.types';
 import {
+  addEducationThunk,
+  addExperienceThunk,
   createCandidateProfileThunk,
+  deleteEducationThunk,
+  deleteExperienceThunk,
   fetchCandidateProfileThunk,
   updateCandidateProfileThunk,
+  updateEducationThunk,
+  updateExperienceThunk,
 } from './candidateProfileThunk';
 
 const initialState: CandidateProfileState = {
@@ -23,10 +29,20 @@ const initialState: CandidateProfileState = {
   error: null,
   saveError: null,
   fieldErrors: {},
+  timelineFieldErrors: {},
   successMessage: null,
   activeRequestId: null,
   sessionGeneration: 0,
 };
+
+function sortTimelineItems<
+  T extends { isCurrent: boolean; startDate: string },
+>(items: T[]): T[] {
+  return [...items].sort((a, b) => {
+    if (a.isCurrent !== b.isCurrent) return a.isCurrent ? -1 : 1;
+    return b.startDate.localeCompare(a.startDate);
+  });
+}
 
 function resetForSessionChange(
   state: CandidateProfileState,
@@ -45,10 +61,12 @@ const candidateProfileSlice = createSlice({
       state.error = null;
       state.saveError = null;
       state.fieldErrors = {};
+      state.timelineFieldErrors = {};
     },
     clearCandidateProfileSaveError(state) {
       state.saveError = null;
       state.fieldErrors = {};
+      state.timelineFieldErrors = {};
     },
     clearCandidateProfileSuccess(state) {
       state.successMessage = null;
@@ -185,6 +203,218 @@ const candidateProfileSlice = createSlice({
         state.saveError =
           action.payload?.message ?? 'Failed to update candidate profile.';
         state.fieldErrors = action.payload?.fieldErrors ?? {};
+      })
+      .addCase(addExperienceThunk.pending, (state, action) => {
+        state.saving = true;
+        state.saveError = null;
+        state.timelineFieldErrors = {};
+        state.successMessage = null;
+        state.activeRequestId = action.meta.requestId;
+      })
+      .addCase(addExperienceThunk.fulfilled, (state, action) => {
+        if (
+          state.activeRequestId !== action.meta.requestId ||
+          state.sessionGeneration !== action.payload.sessionGeneration
+        ) {
+          return;
+        }
+        state.saving = false;
+        state.activeRequestId = null;
+        const base = state.profile ?? { id: '' };
+        state.profile = {
+          ...base,
+          experiences: sortTimelineItems([
+            ...(base.experiences ?? []),
+            action.payload.experience,
+          ]),
+        };
+        state.timelineFieldErrors = {};
+        state.successMessage = action.payload.message;
+      })
+      .addCase(addExperienceThunk.rejected, (state, action) => {
+        if (state.activeRequestId !== action.meta.requestId) return;
+        state.saving = false;
+        state.activeRequestId = null;
+        if (action.payload?.kind === 'cancelled') return;
+        state.saveError = action.payload?.message ?? 'Failed to add experience.';
+        state.timelineFieldErrors = action.payload?.timelineFieldErrors ?? {};
+      })
+      .addCase(updateExperienceThunk.pending, (state, action) => {
+        state.saving = true;
+        state.saveError = null;
+        state.timelineFieldErrors = {};
+        state.successMessage = null;
+        state.activeRequestId = action.meta.requestId;
+      })
+      .addCase(updateExperienceThunk.fulfilled, (state, action) => {
+        if (
+          state.activeRequestId !== action.meta.requestId ||
+          state.sessionGeneration !== action.payload.sessionGeneration
+        ) {
+          return;
+        }
+        state.saving = false;
+        state.activeRequestId = null;
+        if (state.profile) {
+          state.profile = {
+            ...state.profile,
+            experiences: sortTimelineItems(
+              (state.profile.experiences ?? []).map((item) =>
+                item.id === action.payload.experience.id
+                  ? action.payload.experience
+                  : item,
+              ),
+            ),
+          };
+        }
+        state.timelineFieldErrors = {};
+        state.successMessage = action.payload.message;
+      })
+      .addCase(updateExperienceThunk.rejected, (state, action) => {
+        if (state.activeRequestId !== action.meta.requestId) return;
+        state.saving = false;
+        state.activeRequestId = null;
+        if (action.payload?.kind === 'cancelled') return;
+        state.saveError = action.payload?.message ?? 'Failed to update experience.';
+        state.timelineFieldErrors = action.payload?.timelineFieldErrors ?? {};
+      })
+      .addCase(deleteExperienceThunk.pending, (state, action) => {
+        state.saving = true;
+        state.saveError = null;
+        state.successMessage = null;
+        state.activeRequestId = action.meta.requestId;
+      })
+      .addCase(deleteExperienceThunk.fulfilled, (state, action) => {
+        if (
+          state.activeRequestId !== action.meta.requestId ||
+          state.sessionGeneration !== action.payload.sessionGeneration
+        ) {
+          return;
+        }
+        state.saving = false;
+        state.activeRequestId = null;
+        if (state.profile) {
+          state.profile = {
+            ...state.profile,
+            experiences: (state.profile.experiences ?? []).filter(
+              (item) => item.id !== action.payload.id,
+            ),
+          };
+        }
+        state.successMessage = action.payload.message;
+      })
+      .addCase(deleteExperienceThunk.rejected, (state, action) => {
+        if (state.activeRequestId !== action.meta.requestId) return;
+        state.saving = false;
+        state.activeRequestId = null;
+        if (action.payload?.kind === 'cancelled') return;
+        state.error = action.payload?.message ?? 'Failed to delete experience.';
+      })
+      .addCase(addEducationThunk.pending, (state, action) => {
+        state.saving = true;
+        state.saveError = null;
+        state.timelineFieldErrors = {};
+        state.successMessage = null;
+        state.activeRequestId = action.meta.requestId;
+      })
+      .addCase(addEducationThunk.fulfilled, (state, action) => {
+        if (
+          state.activeRequestId !== action.meta.requestId ||
+          state.sessionGeneration !== action.payload.sessionGeneration
+        ) {
+          return;
+        }
+        state.saving = false;
+        state.activeRequestId = null;
+        const base = state.profile ?? { id: '' };
+        state.profile = {
+          ...base,
+          educations: sortTimelineItems([
+            ...(base.educations ?? []),
+            action.payload.education,
+          ]),
+        };
+        state.timelineFieldErrors = {};
+        state.successMessage = action.payload.message;
+      })
+      .addCase(addEducationThunk.rejected, (state, action) => {
+        if (state.activeRequestId !== action.meta.requestId) return;
+        state.saving = false;
+        state.activeRequestId = null;
+        if (action.payload?.kind === 'cancelled') return;
+        state.saveError = action.payload?.message ?? 'Failed to add education.';
+        state.timelineFieldErrors = action.payload?.timelineFieldErrors ?? {};
+      })
+      .addCase(updateEducationThunk.pending, (state, action) => {
+        state.saving = true;
+        state.saveError = null;
+        state.timelineFieldErrors = {};
+        state.successMessage = null;
+        state.activeRequestId = action.meta.requestId;
+      })
+      .addCase(updateEducationThunk.fulfilled, (state, action) => {
+        if (
+          state.activeRequestId !== action.meta.requestId ||
+          state.sessionGeneration !== action.payload.sessionGeneration
+        ) {
+          return;
+        }
+        state.saving = false;
+        state.activeRequestId = null;
+        if (state.profile) {
+          state.profile = {
+            ...state.profile,
+            educations: sortTimelineItems(
+              (state.profile.educations ?? []).map((item) =>
+                item.id === action.payload.education.id
+                  ? action.payload.education
+                  : item,
+              ),
+            ),
+          };
+        }
+        state.timelineFieldErrors = {};
+        state.successMessage = action.payload.message;
+      })
+      .addCase(updateEducationThunk.rejected, (state, action) => {
+        if (state.activeRequestId !== action.meta.requestId) return;
+        state.saving = false;
+        state.activeRequestId = null;
+        if (action.payload?.kind === 'cancelled') return;
+        state.saveError = action.payload?.message ?? 'Failed to update education.';
+        state.timelineFieldErrors = action.payload?.timelineFieldErrors ?? {};
+      })
+      .addCase(deleteEducationThunk.pending, (state, action) => {
+        state.saving = true;
+        state.saveError = null;
+        state.successMessage = null;
+        state.activeRequestId = action.meta.requestId;
+      })
+      .addCase(deleteEducationThunk.fulfilled, (state, action) => {
+        if (
+          state.activeRequestId !== action.meta.requestId ||
+          state.sessionGeneration !== action.payload.sessionGeneration
+        ) {
+          return;
+        }
+        state.saving = false;
+        state.activeRequestId = null;
+        if (state.profile) {
+          state.profile = {
+            ...state.profile,
+            educations: (state.profile.educations ?? []).filter(
+              (item) => item.id !== action.payload.id,
+            ),
+          };
+        }
+        state.successMessage = action.payload.message;
+      })
+      .addCase(deleteEducationThunk.rejected, (state, action) => {
+        if (state.activeRequestId !== action.meta.requestId) return;
+        state.saving = false;
+        state.activeRequestId = null;
+        if (action.payload?.kind === 'cancelled') return;
+        state.error = action.payload?.message ?? 'Failed to delete education.';
       })
       .addCase(logout, (state) => resetForSessionChange(state))
       .addCase(adminSignedIn, (state) => resetForSessionChange(state))

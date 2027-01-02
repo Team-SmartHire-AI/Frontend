@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { summarize, upcoming } from '../../src/features/candidate/activity';
+import { summarize, upcoming } from '../../src/features/candidate/utils/activity';
 
 it('groups by status and counts six calendar months across year boundaries', () => {
   const now = new Date(2026, 1, 10);

@@ -1,5 +1,5 @@
-import type { Dashboard } from './dashboard.types';
-import { upcoming } from './activity';
+import type { Dashboard } from '../types/dashboard.types';
+import { upcoming } from '../utils/activity';
 
 export function ActivityList({
   data,

@@ -7,6 +7,8 @@ interface DatePickerFieldProps {
   value: string;
   onChange: (isoDate: string) => void;
   error?: string;
+  placeholder?: string;
+  disabled?: boolean;
 }
 
 const MONTH_NAMES = [
@@ -64,6 +66,8 @@ export const DatePickerField = ({
   value,
   onChange,
   error,
+  placeholder = 'Select date',
+  disabled = false,
 }: DatePickerFieldProps) => {
   const today = useMemo(() => {
     const now = new Date();
@@ -154,23 +158,33 @@ export const DatePickerField = ({
         <button
           id={id}
           type="button"
+          disabled={disabled}
           aria-expanded={isOpen}
           aria-haspopup="dialog"
           onClick={() => {
+            if (disabled) return;
             if (!isOpen && selectedDate) {
               setViewYear(selectedDate.getFullYear());
               setViewMonth(selectedDate.getMonth());
             }
             setIsOpen((prev) => !prev);
           }}
-          className={`flex w-full items-center justify-between rounded-xl border bg-[#ffffff] px-3.5 py-2.5 text-left text-sm outline-none transition-colors focus:border-[#5b46f6] ${
-            error ? 'border-[#dc2626]' : 'border-[#cbd5e1]'
-          }`}
+          className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-sm outline-none transition-colors focus:border-[#5b46f6] ${
+            disabled
+              ? 'cursor-not-allowed bg-[#f8f9fc] text-[#94a3b8] border-[#e2e8f0]'
+              : 'bg-[#ffffff]'
+          } ${error ? 'border-[#dc2626]' : 'border-[#cbd5e1]'}`}
         >
           <span
-            className={formattedValue ? 'text-[#101b35]' : 'text-[#94a3b8]'}
+            className={
+              disabled
+                ? 'text-[#94a3b8]'
+                : formattedValue
+                  ? 'text-[#101b35]'
+                  : 'text-[#94a3b8]'
+            }
           >
-            {formattedValue || 'Select date of birth'}
+            {disabled ? 'Present' : formattedValue || placeholder}
           </span>
           <Calendar
             className={`h-4 w-4 shrink-0 text-[#6b7280] ${

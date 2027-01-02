@@ -2,8 +2,12 @@ import axiosInstance from '../../../services/api/axios';
 import { API_ENDPOINTS } from '../../../services/api/endpoints';
 import type { ApiResponse } from '../../../types/api.types';
 import type {
+  CandidateEducation,
+  CandidateExperience,
   CandidateProfile,
   CandidateProfileResponseData,
+  SaveCandidateEducationPayload,
+  SaveCandidateExperiencePayload,
   SaveCandidateProfilePayload,
   UpdateCandidateProfilePayload,
 } from '../types/candidateProfile.types';
@@ -50,6 +54,74 @@ export const candidateProfileService = {
     const response = await axiosInstance.patch<
       ApiResponse<RawCandidateProfileData>
     >(API_ENDPOINTS.CANDIDATE.PROFILE, payload, { signal });
+    return response.data;
+  },
+
+  async addExperience(
+    payload: SaveCandidateExperiencePayload,
+    signal?: AbortSignal,
+  ): Promise<ApiResponse<{ experience: CandidateExperience }>> {
+    const response = await axiosInstance.post<
+      ApiResponse<{ experience: CandidateExperience }>
+    >(API_ENDPOINTS.CANDIDATE.EXPERIENCES, payload, { signal });
+    return response.data;
+  },
+
+  async updateExperience(
+    experienceId: string,
+    payload: SaveCandidateExperiencePayload,
+    signal?: AbortSignal,
+  ): Promise<ApiResponse<{ experience: CandidateExperience }>> {
+    const response = await axiosInstance.patch<
+      ApiResponse<{ experience: CandidateExperience }>
+    >(`${API_ENDPOINTS.CANDIDATE.EXPERIENCES}/${experienceId}`, payload, {
+      signal,
+    });
+    return response.data;
+  },
+
+  async deleteExperience(
+    experienceId: string,
+    signal?: AbortSignal,
+  ): Promise<ApiResponse<null>> {
+    const response = await axiosInstance.delete<ApiResponse<null>>(
+      `${API_ENDPOINTS.CANDIDATE.EXPERIENCES}/${experienceId}`,
+      { signal },
+    );
+    return response.data;
+  },
+
+  async addEducation(
+    payload: SaveCandidateEducationPayload,
+    signal?: AbortSignal,
+  ): Promise<ApiResponse<{ education: CandidateEducation }>> {
+    const response = await axiosInstance.post<
+      ApiResponse<{ education: CandidateEducation }>
+    >(API_ENDPOINTS.CANDIDATE.EDUCATIONS, payload, { signal });
+    return response.data;
+  },
+
+  async updateEducation(
+    educationId: string,
+    payload: SaveCandidateEducationPayload,
+    signal?: AbortSignal,
+  ): Promise<ApiResponse<{ education: CandidateEducation }>> {
+    const response = await axiosInstance.patch<
+      ApiResponse<{ education: CandidateEducation }>
+    >(`${API_ENDPOINTS.CANDIDATE.EDUCATIONS}/${educationId}`, payload, {
+      signal,
+    });
+    return response.data;
+  },
+
+  async deleteEducation(
+    educationId: string,
+    signal?: AbortSignal,
+  ): Promise<ApiResponse<null>> {
+    const response = await axiosInstance.delete<ApiResponse<null>>(
+      `${API_ENDPOINTS.CANDIDATE.EDUCATIONS}/${educationId}`,
+      { signal },
+    );
     return response.data;
   },
 };

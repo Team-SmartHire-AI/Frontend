@@ -1,16 +1,16 @@
 import { ArrowRight, CodeXml, Layers, Cloud } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useCandidateDashboard } from './hooks/useCandidateDashboard';
-import { useAppSelector } from '../../store/hooks';
-import { ROUTES } from '../../router/routes';
-import { details, range, summarize, upcoming } from './activity';
-import { ActivityList } from './ActivityList';
+import { useCandidateDashboard } from '../hooks/useCandidateDashboard';
+import { useAppSelector } from '../../../store/hooks';
+import { ROUTES } from '../../../router/routes';
+import { details, range, summarize, upcoming } from '../utils/activity';
+import { ActivityList } from '../components/ActivityList';
 import {
   CANDIDATE_DASHBOARD_COLORS,
   DASHBOARD_UNAVAILABLE,
   CANDIDATE_DASHBOARD_METRICS,
   CANDIDATE_DASHBOARD_STEPS,
-} from './constants/dashboard.constants';
+} from '../constants/dashboard.constants';
 
 const icons = [Layers, CodeXml, Cloud];
 const heading = 'text-[18px] font-bold tracking-tight';

@@ -6,7 +6,6 @@ export const ROUTES = {
   ADMIN_COMPANY_DETAILS: '/admin/companies/:companyId',
   ADMIN_COMPANY_JOBS: '/admin/companies/:companyId/jobs',
   ORGANIZATION_PROFILE: '/organization/profile',
-  CANDIDATE_PROFILE: '/candidate/profile',
   HOME: '/',
   CANDIDATE_JOBS: '/jobs',
   CANDIDATE_APPLICATIONS: '/applications',

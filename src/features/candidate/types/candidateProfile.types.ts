@@ -1,3 +1,45 @@
+export interface CandidateExperience {
+  id: string;
+  companyName: string;
+  jobRole: string;
+  startDate: string;
+  endDate: string | null;
+  isCurrent: boolean;
+}
+
+export interface SaveCandidateExperiencePayload {
+  companyName: string;
+  jobRole: string;
+  startDate: string;
+  endDate: string | null;
+  isCurrent: boolean;
+}
+
+export interface CandidateEducation {
+  id: string;
+  institute: string;
+  course: string;
+  startDate: string;
+  endDate: string | null;
+  isCurrent: boolean;
+}
+
+export interface SaveCandidateEducationPayload {
+  institute: string;
+  course: string;
+  startDate: string;
+  endDate: string | null;
+  isCurrent: boolean;
+}
+
+export interface CandidateResumeSummary {
+  id: string;
+  fileName: string;
+  fileSize: number;
+  uploadedAt: string;
+  isCurrent: boolean;
+}
+
 export interface CandidateProfile {
   id: string;
   name?: string;
@@ -10,6 +52,10 @@ export interface CandidateProfile {
   linkedinUrl?: string | null;
   githubUrl?: string | null;
   about?: string | null;
+  skills?: string[];
+  experiences?: CandidateExperience[];
+  educations?: CandidateEducation[];
+  resumes?: CandidateResumeSummary[];
   profileImageUrl?: string | null;
 }
 
@@ -35,6 +81,7 @@ export interface SaveCandidateProfilePayload {
   linkedinUrl?: string | null;
   githubUrl?: string | null;
   about?: string | null;
+  skills?: string[];
   profileImageUrl?: string | null;
 }
 
@@ -45,10 +92,24 @@ export interface CandidateProfileResponseData {
   profile: CandidateProfile | null;
 }
 
-export type CandidateProfileFieldErrorKey = keyof CandidateProfileFormValues;
+export type CandidateProfileFieldErrorKey =
+  | keyof CandidateProfileFormValues
+  | 'skills';
 
 export type CandidateProfileFieldErrors = Partial<
   Record<CandidateProfileFieldErrorKey, string>
+>;
+
+export type TimelineEntryFieldErrorKey =
+  | 'companyName'
+  | 'jobRole'
+  | 'institute'
+  | 'course'
+  | 'startDate'
+  | 'endDate';
+
+export type TimelineEntryFieldErrors = Partial<
+  Record<TimelineEntryFieldErrorKey, string>
 >;
 
 export interface CandidateProfileState {
@@ -61,6 +122,7 @@ export interface CandidateProfileState {
   error: string | null;
   saveError: string | null;
   fieldErrors: CandidateProfileFieldErrors;
+  timelineFieldErrors: TimelineEntryFieldErrors;
   successMessage: string | null;
   activeRequestId: string | null;
   sessionGeneration: number;

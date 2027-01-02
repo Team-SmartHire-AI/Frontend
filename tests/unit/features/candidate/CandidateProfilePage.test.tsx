@@ -21,6 +21,12 @@ vi.mock(
         getProfile: vi.fn(),
         createProfile: vi.fn(),
         updateProfile: vi.fn(),
+        addExperience: vi.fn(),
+        updateExperience: vi.fn(),
+        deleteExperience: vi.fn(),
+        addEducation: vi.fn(),
+        updateEducation: vi.fn(),
+        deleteEducation: vi.fn(),
       },
     };
   },
@@ -103,10 +109,12 @@ describe('CandidateProfilePage', () => {
 
     expect(screen.queryByText('Your profile')).not.toBeInTheDocument();
     expect(screen.queryByText('Preview profile')).not.toBeInTheDocument();
-    expect(screen.queryByText('Experience')).not.toBeInTheDocument();
-    expect(screen.queryByText('Education')).not.toBeInTheDocument();
-    expect(screen.queryByText('Top skills')).not.toBeInTheDocument();
-    expect(screen.queryByText(/resume/i)).not.toBeInTheDocument();
+    expect(screen.getByText('Experience')).toBeInTheDocument();
+    expect(screen.getByText('Education')).toBeInTheDocument();
+    expect(screen.getByText('Top skills')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /add resume/i }),
+    ).toBeInTheDocument();
   });
 
   it('allows saving empty optional fields when creating profile', async () => {
@@ -426,5 +434,214 @@ describe('CandidateProfilePage', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('adds and removes skills inline with whitespace validation', async () => {
+    const user = userEvent.setup();
+    mockedService.getProfile.mockResolvedValue({
+      success: true,
+      message: 'Fetched',
+      data: {
+        profile: {
+          ...baseProfile,
+          skills: ['React'],
+        },
+      },
+    });
+    mockedService.updateProfile.mockResolvedValue({
+      success: true,
+      message: 'Updated',
+      data: {
+        profile: {
+          ...baseProfile,
+          skills: ['React', 'TypeScript'],
+        },
+      },
+    });
+
+    renderWithAuth(<CandidateProfilePage />);
+
+    const skillInput = await screen.findByLabelText('Add skill');
+    await user.type(skillInput, '   ');
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    expect(
+      screen.getByText('Skill cannot be empty or whitespace only'),
+    ).toBeInTheDocument();
+
+    await user.clear(skillInput);
+    await user.type(skillInput, 'TypeScript');
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+
+    expect(mockedService.updateProfile).toHaveBeenCalledWith(
+      { skills: ['React', 'TypeScript'] },
+      expect.any(AbortSignal),
+    );
+    expect(await screen.findByText('TypeScript')).toBeInTheDocument();
+
+    mockedService.updateProfile.mockResolvedValueOnce({
+      success: true,
+      message: 'Updated',
+      data: {
+        profile: {
+          ...baseProfile,
+          skills: ['React'],
+        },
+      },
+    });
+
+    await user.click(
+      screen.getByRole('button', { name: 'Remove skill TypeScript' }),
+    );
+    expect(mockedService.updateProfile).toHaveBeenLastCalledWith(
+      { skills: ['React'] },
+      expect.any(AbortSignal),
+    );
+  });
+
+  it('opens shared timeline modal for experience and education, enforces Present vs End date, and deletes entries', async () => {
+    const user = userEvent.setup();
+    mockedService.getProfile.mockResolvedValue({
+      success: true,
+      message: 'Fetched',
+      data: {
+        profile: {
+          ...baseProfile,
+          experiences: [
+            {
+              id: 'exp-1',
+              companyName: 'Nexa Labs',
+              jobRole: 'Frontend Engineer',
+              startDate: '2024-01-01',
+              endDate: null,
+              isCurrent: true,
+            },
+          ],
+          educations: [
+            {
+              id: 'edu-1',
+              institute: 'CUSAT',
+              course: 'B.Tech CSE',
+              startDate: '2019-08-01',
+              endDate: '2023-05-30',
+              isCurrent: false,
+            },
+          ],
+        },
+      },
+    });
+    mockedService.deleteExperience.mockResolvedValue({
+      success: true,
+      message: 'Experience deleted successfully',
+      data: null,
+    });
+    mockedService.deleteEducation.mockResolvedValue({
+      success: true,
+      message: 'Education deleted successfully',
+      data: null,
+    });
+
+    renderWithAuth(<CandidateProfilePage />);
+
+    expect(await screen.findByText('Frontend Engineer')).toBeInTheDocument();
+    expect(screen.getByText('B.Tech CSE')).toBeInTheDocument();
+
+    // Open for Experience -> Company name & Job role labels
+    await user.click(screen.getByRole('button', { name: /add experience/i }));
+    let dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText(/company name/i)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/job role/i)).toBeInTheDocument();
+
+    const presentCheckbox = within(dialog).getByRole('checkbox');
+    const endDateButton = within(dialog).getByRole('button', {
+      name: /end date/i,
+    });
+    expect(endDateButton).not.toBeDisabled();
+    await user.click(presentCheckbox);
+    expect(endDateButton).toBeDisabled();
+
+    await user.click(
+      within(dialog).getByRole('button', { name: /cancel/i }),
+    );
+
+    // Open for Education -> Institute & Course labels
+    await user.click(screen.getByRole('button', { name: 'Add education' }));
+    dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText(/institute/i)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/course/i)).toBeInTheDocument();
+    await user.click(
+      within(dialog).getByRole('button', { name: /cancel/i }),
+    );
+
+    // Delete experience and education
+    await user.click(
+      screen.getByRole('button', { name: 'Delete experience Frontend Engineer' }),
+    );
+    expect(mockedService.deleteExperience).toHaveBeenCalledWith(
+      'exp-1',
+      expect.any(AbortSignal),
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Delete education B.Tech CSE' }),
+    );
+    expect(mockedService.deleteEducation).toHaveBeenCalledWith(
+      'edu-1',
+      expect.any(AbortSignal),
+    );
+  });
+
+  it('shows Add resume button when no primary resume exists, and displays only the primary resume when present', async () => {
+    mockedService.getProfile.mockResolvedValueOnce({
+      success: true,
+      message: 'Fetched',
+      data: {
+        profile: {
+          ...baseProfile,
+          resumes: [],
+        },
+      },
+    });
+
+    const firstRender = renderWithAuth(<CandidateProfilePage />);
+
+    expect(
+      await screen.findByRole('button', { name: /add resume/i }),
+    ).toBeInTheDocument();
+
+    firstRender.unmount();
+
+    mockedService.getProfile.mockResolvedValueOnce({
+      success: true,
+      message: 'Fetched',
+      data: {
+        profile: {
+          ...baseProfile,
+          resumes: [
+            {
+              id: 'res-1',
+              fileName: 'Old-Resume.pdf',
+              fileSize: 1024 * 1024,
+              uploadedAt: '2026-12-01T00:00:00.000Z',
+              isCurrent: false,
+            },
+            {
+              id: 'res-2',
+              fileName: 'Primary-Resume.pdf',
+              fileSize: Math.round(2.4 * 1024 * 1024),
+              uploadedAt: '2026-12-28T00:00:00.000Z',
+              isCurrent: true,
+            },
+          ],
+        },
+      },
+    });
+
+    renderWithAuth(<CandidateProfilePage />);
+
+    expect(await screen.findByText('Primary-Resume.pdf')).toBeInTheDocument();
+    expect(screen.queryByText('Old-Resume.pdf')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /more details/i }),
+    ).toBeInTheDocument();
   });
 });

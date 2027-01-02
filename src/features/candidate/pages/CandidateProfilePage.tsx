@@ -1,12 +1,19 @@
 import { useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
-import { Camera, Pencil, Trash2, X } from 'lucide-react';
+import { Camera, FileText, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { Alert, Button, ImageCropModal } from '../../../components/ui';
 import { useAppSelector } from '../../../store/hooks';
 import { isValidImageFile } from '../../../utils/imageUpload';
 import { CandidateProfileModal } from '../components/CandidateProfileModal';
+import {
+  CandidateTimelineModal,
+  type TimelineModalMode,
+  type TimelineModalSubmitValues,
+} from '../components/CandidateTimelineModal';
 import { useCandidateProfile } from '../hooks/useCandidateProfile';
 import type {
+  CandidateEducation,
+  CandidateExperience,
   CandidateProfile,
   CandidateProfileFormValues,
 } from '../types/candidateProfile.types';
@@ -31,6 +38,41 @@ function formatDisplayDate(iso?: string | null): string {
     month: 'short',
     day: 'numeric',
   });
+}
+
+const SKILL_MAX_LENGTH = 50;
+const SKILLS_MAX_COUNT = 30;
+
+function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 KB';
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+function formatUploadedDate(value?: string | null): string {
+  if (!value) return '';
+  const datePart = value.slice(0, 10);
+  const formatted = formatDisplayDate(datePart);
+  if (formatted) return formatted;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return parsed.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+function formatTimelinePeriod(
+  startDate: string,
+  endDate: string | null,
+  isCurrent: boolean,
+): string {
+  const start = formatDisplayDate(startDate) || startDate;
+  const end = isCurrent ? 'Present' : formatDisplayDate(endDate) || endDate || '';
+  return end ? `${start} – ${end}` : start;
 }
 
 function getInitials(name: string): string {
@@ -72,16 +114,29 @@ export const CandidateProfilePage = ({
     loading,
     saving,
     error,
+    saveError,
     fieldErrors,
+    timelineFieldErrors,
     successMessage,
     retryFetch,
     saveProfile,
+    saveSkills,
+    saveExperience,
+    deleteExperience,
+    saveEducation,
+    deleteEducation,
     clearError,
     clearSaveError,
     clearSuccess,
   } = useCandidateProfile({ skipInitialFetch: isPropMode });
 
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [timelineModal, setTimelineModal] = useState<{
+    mode: TimelineModalMode;
+    item: CandidateExperience | CandidateEducation | null;
+  } | null>(null);
+  const [skillInput, setSkillInput] = useState('');
+  const [skillError, setSkillError] = useState<string | null>(null);
   const [draftProfileImageUrl, setDraftProfileImageUrl] = useState<
     string | null | undefined
   >(undefined);
@@ -135,6 +190,75 @@ export const CandidateProfilePage = ({
     if (ok) {
       setIsEditModalOpen(false);
     }
+  };
+
+  const skills = profileData?.skills ?? [];
+  const experiences = profileData?.experiences ?? [];
+  const educations = profileData?.educations ?? [];
+  const primaryResume =
+    (profileData?.resumes ?? []).find((resume) => resume.isCurrent) ?? null;
+
+  const handleAddSkill = async () => {
+    const trimmed = skillInput.trim();
+    if (!trimmed) {
+      setSkillError('Skill cannot be empty or whitespace only');
+      return;
+    }
+    if (trimmed.length > SKILL_MAX_LENGTH) {
+      setSkillError(`Skill must not exceed ${SKILL_MAX_LENGTH} characters`);
+      return;
+    }
+    if (skills.length >= SKILLS_MAX_COUNT) {
+      setSkillError(`You can add at most ${SKILLS_MAX_COUNT} skills`);
+      return;
+    }
+    if (skills.some((s) => s.toLowerCase() === trimmed.toLowerCase())) {
+      setSkillError(`"${trimmed}" is already added`);
+      return;
+    }
+
+    setSkillError(null);
+    const ok = await saveSkills([...skills, trimmed], profileData);
+    if (ok) {
+      setSkillInput('');
+    }
+  };
+
+  const handleRemoveSkill = async (skillToRemove: string) => {
+    setSkillError(null);
+    const nextSkills = skills.filter((s) => s !== skillToRemove);
+    await saveSkills(nextSkills, profileData);
+  };
+
+  const handleSaveTimeline = async (values: TimelineModalSubmitValues) => {
+    if (!timelineModal) return;
+
+    if (timelineModal.mode === 'experience') {
+      const ok = await saveExperience(
+        {
+          companyName: values.primary,
+          jobRole: values.secondary,
+          startDate: values.startDate,
+          endDate: values.endDate,
+          isCurrent: values.isCurrent,
+        },
+        timelineModal.item?.id,
+      );
+      if (ok) setTimelineModal(null);
+      return;
+    }
+
+    const ok = await saveEducation(
+      {
+        institute: values.primary,
+        course: values.secondary,
+        startDate: values.startDate,
+        endDate: values.endDate,
+        isCurrent: values.isCurrent,
+      },
+      timelineModal.item?.id,
+    );
+    if (ok) setTimelineModal(null);
   };
 
   if (unavailable && !isPropMode) {
@@ -217,18 +341,28 @@ export const CandidateProfilePage = ({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          <span className="inline-flex items-center rounded-full bg-[#e6f7f2] px-3 py-1 text-xs font-semibold tracking-wide text-[#0f766e]">
-            {completion}% COMPLETE
-          </span>
-          <button
-            type="button"
-            onClick={() => setIsEditModalOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl border border-[#e6eaf3] bg-[#ffffff] px-4 py-2 text-xs font-semibold text-[#5b46f6] shadow-xs transition-colors hover:border-[#5b46f6] hover:bg-[#faf9ff]"
-          >
-            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Edit profile</span>
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-xl font-bold tracking-tight text-[#101b35] sm:text-2xl">
+              Profile
+            </h1>
+            <p className="mt-1 text-xs text-[#6b7280] sm:text-sm">
+              A complete profile helps employers understand your strengths.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center rounded-full bg-[#e6f7f2] px-3 py-1 text-xs font-semibold tracking-wide text-[#0f766e]">
+              {completion}% COMPLETE
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsEditModalOpen(true)}
+              className="inline-flex items-center gap-2 rounded-xl border border-[#e6eaf3] bg-[#ffffff] px-4 py-2 text-xs font-semibold text-[#5b46f6] shadow-xs transition-colors hover:border-[#5b46f6] hover:bg-[#faf9ff]"
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Edit profile</span>
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[340px_1fr]">
@@ -397,18 +531,291 @@ export const CandidateProfilePage = ({
             </div>
           </aside>
 
-          <section className="rounded-2xl border border-[#e6eaf3] bg-[#ffffff] p-6 shadow-xs sm:p-8">
-            <h2 className="text-base font-bold text-[#101b35]">About me</h2>
-            {profileData?.about ? (
-              <p className="mt-3 whitespace-pre-line text-sm leading-7 text-[#4b5563]">
-                {profileData.about}
-              </p>
-            ) : (
-              <p className="mt-3 text-sm text-[#94a3b8]">
-                No bio added yet. Click Edit profile to add a short introduction.
-              </p>
-            )}
-          </section>
+          <div className="space-y-6">
+            <section className="rounded-2xl border border-[#e6eaf3] bg-[#ffffff] p-6 shadow-xs sm:p-8">
+              <h2 className="text-base font-bold text-[#101b35]">About me</h2>
+              {profileData?.about ? (
+                <p className="mt-3 whitespace-pre-line text-sm leading-7 text-[#4b5563]">
+                  {profileData.about}
+                </p>
+              ) : (
+                <p className="mt-3 text-sm text-[#94a3b8]">
+                  No bio added yet. Click Edit profile to add a short introduction.
+                </p>
+              )}
+
+              <div className="mt-5 border-t border-[#eef1f7] pt-5">
+                {primaryResume ? (
+                  <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-[#f3f0ff] px-4 py-3.5">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#ffffff] text-[#5b46f6] shadow-xs">
+                        <FileText className="h-5 w-5" aria-hidden="true" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-[#101b35]">
+                          {primaryResume.fileName}
+                        </p>
+                        <p className="mt-0.5 text-xs text-[#6b7280]">
+                          {formatFileSize(primaryResume.fileSize)}
+                          {formatUploadedDate(primaryResume.uploadedAt)
+                            ? ` · Uploaded on ${formatUploadedDate(primaryResume.uploadedAt)}`
+                            : ''}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#e6eaf3] bg-[#ffffff] px-3.5 py-2 text-xs font-semibold text-[#5b46f6] shadow-xs transition-colors hover:border-[#5b46f6] hover:bg-[#faf9ff]"
+                    >
+                      <span>More details</span>
+                      <span aria-hidden="true">&rarr;</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-[#cbd5e1] bg-[#f8f9fc] px-4 py-3.5">
+                    <p className="text-xs text-[#6b7280]">
+                      No primary resume uploaded yet.
+                    </p>
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#5b46f6] px-3.5 py-2 text-xs font-semibold text-[#ffffff] transition-colors hover:bg-[#4c38e8]"
+                    >
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Add resume</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            </section>
+
+            <section className="rounded-2xl border border-[#e6eaf3] bg-[#ffffff] p-6 shadow-xs sm:p-8">
+              <div className="flex items-center justify-between gap-4">
+                <h2 className="text-base font-bold text-[#101b35]">
+                  Experience
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearSaveError();
+                    setTimelineModal({ mode: 'experience', item: null });
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#5b46f6] hover:text-[#4c38e8]"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Add experience</span>
+                </button>
+              </div>
+
+              {experiences.length > 0 ? (
+                <ul className="relative mt-5 space-y-5">
+                  {experiences.length > 1 && (
+                    <span
+                      className="absolute bottom-2 left-[3px] top-2 w-0.5 bg-[#e6eaf3]"
+                      aria-hidden="true"
+                    />
+                  )}
+                  {experiences.map((exp) => (
+                    <li
+                      key={exp.id}
+                      className="relative flex items-start justify-between gap-4 pl-5"
+                    >
+                      <span
+                        className="absolute left-0 top-1.5 h-2 w-2 rounded-full bg-[#5b46f6]"
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-[#101b35]">
+                          {exp.jobRole}
+                        </p>
+                        <p className="mt-0.5 text-xs font-medium text-[#4b5563]">
+                          {exp.companyName}
+                        </p>
+                        <p className="mt-1 text-xs text-[#6b7280]">
+                          {formatTimelinePeriod(
+                            exp.startDate,
+                            exp.endDate,
+                            exp.isCurrent,
+                          )}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          aria-label={`Edit experience ${exp.jobRole}`}
+                          onClick={() => {
+                            clearSaveError();
+                            setTimelineModal({ mode: 'experience', item: exp });
+                          }}
+                          className="rounded-lg p-1.5 text-[#6b7280] hover:bg-[#f1f5f9] hover:text-[#5b46f6]"
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Delete experience ${exp.jobRole}`}
+                          disabled={saving}
+                          onClick={() => void deleteExperience(exp.id)}
+                          className="rounded-lg p-1.5 text-[#6b7280] hover:bg-[#fef2f2] hover:text-[#dc2626] disabled:opacity-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-3 text-sm text-[#94a3b8]">
+                  No experience added yet. Click + Add experience to share your work history.
+                </p>
+              )}
+            </section>
+
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+              <section className="rounded-2xl border border-[#e6eaf3] bg-[#ffffff] p-6 shadow-xs">
+                <div className="flex items-center justify-between gap-4">
+                  <h2 className="text-base font-bold text-[#101b35]">
+                    Education
+                  </h2>
+                  <button
+                    type="button"
+                    aria-label="Add education"
+                    onClick={() => {
+                      clearSaveError();
+                      setTimelineModal({ mode: 'education', item: null });
+                    }}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#5b46f6] hover:text-[#4c38e8]"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Add</span>
+                  </button>
+                </div>
+
+                {educations.length > 0 ? (
+                  <ul className="mt-4 space-y-4">
+                    {educations.map((edu) => (
+                      <li
+                        key={edu.id}
+                        className="flex items-start justify-between gap-3 border-b border-[#eef1f7] pb-3 last:border-b-0 last:pb-0"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-[#101b35]">
+                            {edu.course}
+                          </p>
+                          <p className="mt-0.5 text-xs text-[#4b5563]">
+                            {edu.institute}
+                          </p>
+                          <p className="mt-1 text-xs text-[#6b7280]">
+                            {formatTimelinePeriod(
+                              edu.startDate,
+                              edu.endDate,
+                              edu.isCurrent,
+                            )}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <button
+                            type="button"
+                            aria-label={`Edit education ${edu.course}`}
+                            onClick={() => {
+                              clearSaveError();
+                              setTimelineModal({ mode: 'education', item: edu });
+                            }}
+                            className="rounded-lg p-1.5 text-[#6b7280] hover:bg-[#f1f5f9] hover:text-[#5b46f6]"
+                          >
+                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Delete education ${edu.course}`}
+                            disabled={saving}
+                            onClick={() => void deleteEducation(edu.id)}
+                            className="rounded-lg p-1.5 text-[#6b7280] hover:bg-[#fef2f2] hover:text-[#dc2626] disabled:opacity-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-3 text-sm text-[#94a3b8]">
+                    No education added yet.
+                  </p>
+                )}
+              </section>
+
+              <section className="rounded-2xl border border-[#e6eaf3] bg-[#ffffff] p-6 shadow-xs">
+                <h2 className="text-base font-bold text-[#101b35]">
+                  Top skills
+                </h2>
+
+                <div className="mt-3 flex items-center gap-2">
+                  <input
+                    type="text"
+                    aria-label="Add skill"
+                    maxLength={SKILL_MAX_LENGTH}
+                    value={skillInput}
+                    onChange={(e) => {
+                      setSkillInput(e.target.value);
+                      if (skillError) setSkillError(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void handleAddSkill();
+                      }
+                    }}
+                    placeholder="e.g. TypeScript"
+                    className="min-w-0 flex-1 rounded-xl border border-[#cbd5e1] bg-[#ffffff] px-3 py-2 text-xs text-[#101b35] placeholder:text-[#94a3b8] outline-none focus:border-[#5b46f6]"
+                  />
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void handleAddSkill()}
+                    className="shrink-0 rounded-xl bg-[#5b46f6] px-3.5 py-2 text-xs font-semibold text-[#ffffff] transition-colors hover:bg-[#4c38e8] disabled:opacity-60"
+                  >
+                    Add
+                  </button>
+                </div>
+
+                {(skillError || fieldErrors.skills) && (
+                  <p
+                    role="alert"
+                    className="mt-1.5 text-xs font-medium text-[#dc2626]"
+                  >
+                    {skillError ?? fieldErrors.skills}
+                  </p>
+                )}
+
+                {skills.length > 0 ? (
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {skills.map((skill) => (
+                      <span
+                        key={skill}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#efedff] px-3 py-1 text-xs font-medium text-[#5b46f6]"
+                      >
+                        <span>{skill}</span>
+                        <button
+                          type="button"
+                          aria-label={`Remove skill ${skill}`}
+                          disabled={saving}
+                          onClick={() => void handleRemoveSkill(skill)}
+                          className="rounded-full p-0.5 text-[#5b46f6] hover:bg-[#dcd6fe] disabled:opacity-50"
+                        >
+                          <X className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-3 text-sm text-[#94a3b8]">
+                    No skills added yet.
+                  </p>
+                )}
+              </section>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -433,6 +840,22 @@ export const CandidateProfilePage = ({
             setIsEditModalOpen(false);
           }}
           onSave={handleSaveProfile}
+        />
+      )}
+
+      {timelineModal && (
+        <CandidateTimelineModal
+          isOpen={Boolean(timelineModal)}
+          mode={timelineModal.mode}
+          initialItem={timelineModal.item}
+          saving={saving}
+          apiError={saveError}
+          fieldErrors={timelineFieldErrors}
+          onClose={() => {
+            clearSaveError();
+            setTimelineModal(null);
+          }}
+          onSave={handleSaveTimeline}
         />
       )}
     </div>

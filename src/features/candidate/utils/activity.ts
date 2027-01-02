@@ -1,5 +1,5 @@
-import { EXCLUDED_INTERVIEW_STATES } from './constants/interview.constants';
-import type { Application, Job, Schedule } from './dashboard.types';
+import { EXCLUDED_INTERVIEW_STATES } from '../constants/interview.constants';
+import type { Application, Job, Schedule } from '../types/dashboard.types';
 
 export function summarize(applications: Application[], now = new Date()) {
   const counts = new Map<string, number>();

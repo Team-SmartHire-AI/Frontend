@@ -11,11 +11,17 @@ import {
   unwrapCandidateProfile,
 } from '../services/candidateProfile.service';
 import type {
+  CandidateEducation,
+  CandidateExperience,
   CandidateProfile,
   CandidateProfileFieldErrorKey,
   CandidateProfileFieldErrors,
   CandidateProfileState,
+  SaveCandidateEducationPayload,
+  SaveCandidateExperiencePayload,
   SaveCandidateProfilePayload,
+  TimelineEntryFieldErrorKey,
+  TimelineEntryFieldErrors,
   UpdateCandidateProfilePayload,
 } from '../types/candidateProfile.types';
 
@@ -23,11 +29,33 @@ export interface CandidateProfileThunkError {
   message: string;
   kind: 'denied' | 'unavailable' | 'validation' | 'cancelled';
   fieldErrors?: CandidateProfileFieldErrors;
+  timelineFieldErrors?: TimelineEntryFieldErrors;
 }
 
 export interface CandidateProfileSuccessResult {
   profile: CandidateProfile | null;
   message: string | null;
+  ownerUserId: string | null;
+  sessionGeneration: number;
+}
+
+export interface CandidateExperienceSuccessResult {
+  experience: CandidateExperience;
+  message: string;
+  ownerUserId: string | null;
+  sessionGeneration: number;
+}
+
+export interface CandidateEducationSuccessResult {
+  education: CandidateEducation;
+  message: string;
+  ownerUserId: string | null;
+  sessionGeneration: number;
+}
+
+export interface CandidateTimelineDeleteResult {
+  id: string;
+  message: string;
   ownerUserId: string | null;
   sessionGeneration: number;
 }
@@ -47,6 +75,16 @@ const KNOWN_FORM_FIELDS = new Set<CandidateProfileFieldErrorKey>([
   'linkedinUrl',
   'githubUrl',
   'about',
+  'skills',
+]);
+
+const KNOWN_TIMELINE_FIELDS = new Set<TimelineEntryFieldErrorKey>([
+  'companyName',
+  'jobRole',
+  'institute',
+  'course',
+  'startDate',
+  'endDate',
 ]);
 
 function combineAbortSignals(
@@ -110,6 +148,29 @@ function normalizeFieldKey(
     return rootKey as CandidateProfileFieldErrorKey;
   }
   return null;
+}
+
+function extractTimelineFieldErrors(error: unknown): TimelineEntryFieldErrors {
+  const apiError = getApiErrorData(error);
+  const fieldErrors: TimelineEntryFieldErrors = {};
+
+  if (Array.isArray(apiError?.error?.details)) {
+    for (const detail of apiError.error.details) {
+      const rawPath =
+        detail.path ?? (detail as { field?: string }).field;
+      if (!rawPath) continue;
+      const rootKey = rawPath.replace(/^body\./, '').split('.')[0];
+      if (
+        KNOWN_TIMELINE_FIELDS.has(rootKey as TimelineEntryFieldErrorKey) &&
+        !fieldErrors[rootKey as TimelineEntryFieldErrorKey] &&
+        typeof detail.message === 'string'
+      ) {
+        fieldErrors[rootKey as TimelineEntryFieldErrorKey] = detail.message;
+      }
+    }
+  }
+
+  return fieldErrors;
 }
 
 function getApiErrorData(error: unknown): ApiErrorResponse | undefined {
@@ -390,6 +451,312 @@ export const updateCandidateProfileThunk = createAsyncThunk<
         ),
         kind: 'validation',
         fieldErrors: extractFieldErrors(error),
+      });
+    }
+  },
+);
+
+export const addExperienceThunk = createAsyncThunk<
+  CandidateExperienceSuccessResult,
+  SaveCandidateExperiencePayload,
+  { state: ThunkRootState; rejectValue: CandidateProfileThunkError }
+>(
+  'candidateProfile/addExperience',
+  async (payload, { dispatch, getState, rejectWithValue, signal }) => {
+    const initialGeneration = getState().candidateProfile.sessionGeneration;
+    const ownerUserId = getState().auth.user?.id ?? null;
+    const requestSignal = combineAbortSignals(signal, sessionSignal());
+
+    try {
+      const response = await candidateProfileService.addExperience(
+        payload,
+        requestSignal,
+      );
+      if (
+        requestSignal.aborted ||
+        getState().candidateProfile.sessionGeneration !== initialGeneration
+      ) {
+        return rejectWithValue({ message: 'Session changed.', kind: 'cancelled' });
+      }
+      return {
+        experience: response.data.experience,
+        message: response.message ?? 'Experience added successfully.',
+        ownerUserId,
+        sessionGeneration: initialGeneration,
+      };
+    } catch (error) {
+      if (
+        isCancelledRequest(error, requestSignal) ||
+        getState().candidateProfile.sessionGeneration !== initialGeneration
+      ) {
+        return rejectWithValue({ message: 'Request cancelled.', kind: 'cancelled' });
+      }
+      if (isAccessDenied(error)) {
+        dispatch(logout());
+        return rejectWithValue({
+          message: extractErrorMessage(error, 'Candidate access denied.'),
+          kind: 'denied',
+        });
+      }
+      return rejectWithValue({
+        message: extractErrorMessage(error, 'Failed to add experience.'),
+        kind: 'validation',
+        timelineFieldErrors: extractTimelineFieldErrors(error),
+      });
+    }
+  },
+);
+
+export const updateExperienceThunk = createAsyncThunk<
+  CandidateExperienceSuccessResult,
+  { id: string; payload: SaveCandidateExperiencePayload },
+  { state: ThunkRootState; rejectValue: CandidateProfileThunkError }
+>(
+  'candidateProfile/updateExperience',
+  async ({ id, payload }, { dispatch, getState, rejectWithValue, signal }) => {
+    const initialGeneration = getState().candidateProfile.sessionGeneration;
+    const ownerUserId = getState().auth.user?.id ?? null;
+    const requestSignal = combineAbortSignals(signal, sessionSignal());
+
+    try {
+      const response = await candidateProfileService.updateExperience(
+        id,
+        payload,
+        requestSignal,
+      );
+      if (
+        requestSignal.aborted ||
+        getState().candidateProfile.sessionGeneration !== initialGeneration
+      ) {
+        return rejectWithValue({ message: 'Session changed.', kind: 'cancelled' });
+      }
+      return {
+        experience: response.data.experience,
+        message: response.message ?? 'Experience updated successfully.',
+        ownerUserId,
+        sessionGeneration: initialGeneration,
+      };
+    } catch (error) {
+      if (
+        isCancelledRequest(error, requestSignal) ||
+        getState().candidateProfile.sessionGeneration !== initialGeneration
+      ) {
+        return rejectWithValue({ message: 'Request cancelled.', kind: 'cancelled' });
+      }
+      if (isAccessDenied(error)) {
+        dispatch(logout());
+        return rejectWithValue({
+          message: extractErrorMessage(error, 'Candidate access denied.'),
+          kind: 'denied',
+        });
+      }
+      return rejectWithValue({
+        message: extractErrorMessage(error, 'Failed to update experience.'),
+        kind: 'validation',
+        timelineFieldErrors: extractTimelineFieldErrors(error),
+      });
+    }
+  },
+);
+
+export const deleteExperienceThunk = createAsyncThunk<
+  CandidateTimelineDeleteResult,
+  string,
+  { state: ThunkRootState; rejectValue: CandidateProfileThunkError }
+>(
+  'candidateProfile/deleteExperience',
+  async (id, { dispatch, getState, rejectWithValue, signal }) => {
+    const initialGeneration = getState().candidateProfile.sessionGeneration;
+    const ownerUserId = getState().auth.user?.id ?? null;
+    const requestSignal = combineAbortSignals(signal, sessionSignal());
+
+    try {
+      const response = await candidateProfileService.deleteExperience(
+        id,
+        requestSignal,
+      );
+      if (
+        requestSignal.aborted ||
+        getState().candidateProfile.sessionGeneration !== initialGeneration
+      ) {
+        return rejectWithValue({ message: 'Session changed.', kind: 'cancelled' });
+      }
+      return {
+        id,
+        message: response.message ?? 'Experience deleted successfully.',
+        ownerUserId,
+        sessionGeneration: initialGeneration,
+      };
+    } catch (error) {
+      if (
+        isCancelledRequest(error, requestSignal) ||
+        getState().candidateProfile.sessionGeneration !== initialGeneration
+      ) {
+        return rejectWithValue({ message: 'Request cancelled.', kind: 'cancelled' });
+      }
+      if (isAccessDenied(error)) {
+        dispatch(logout());
+        return rejectWithValue({
+          message: extractErrorMessage(error, 'Candidate access denied.'),
+          kind: 'denied',
+        });
+      }
+      return rejectWithValue({
+        message: extractErrorMessage(error, 'Failed to delete experience.'),
+        kind: 'validation',
+      });
+    }
+  },
+);
+
+export const addEducationThunk = createAsyncThunk<
+  CandidateEducationSuccessResult,
+  SaveCandidateEducationPayload,
+  { state: ThunkRootState; rejectValue: CandidateProfileThunkError }
+>(
+  'candidateProfile/addEducation',
+  async (payload, { dispatch, getState, rejectWithValue, signal }) => {
+    const initialGeneration = getState().candidateProfile.sessionGeneration;
+    const ownerUserId = getState().auth.user?.id ?? null;
+    const requestSignal = combineAbortSignals(signal, sessionSignal());
+
+    try {
+      const response = await candidateProfileService.addEducation(
+        payload,
+        requestSignal,
+      );
+      if (
+        requestSignal.aborted ||
+        getState().candidateProfile.sessionGeneration !== initialGeneration
+      ) {
+        return rejectWithValue({ message: 'Session changed.', kind: 'cancelled' });
+      }
+      return {
+        education: response.data.education,
+        message: response.message ?? 'Education added successfully.',
+        ownerUserId,
+        sessionGeneration: initialGeneration,
+      };
+    } catch (error) {
+      if (
+        isCancelledRequest(error, requestSignal) ||
+        getState().candidateProfile.sessionGeneration !== initialGeneration
+      ) {
+        return rejectWithValue({ message: 'Request cancelled.', kind: 'cancelled' });
+      }
+      if (isAccessDenied(error)) {
+        dispatch(logout());
+        return rejectWithValue({
+          message: extractErrorMessage(error, 'Candidate access denied.'),
+          kind: 'denied',
+        });
+      }
+      return rejectWithValue({
+        message: extractErrorMessage(error, 'Failed to add education.'),
+        kind: 'validation',
+        timelineFieldErrors: extractTimelineFieldErrors(error),
+      });
+    }
+  },
+);
+
+export const updateEducationThunk = createAsyncThunk<
+  CandidateEducationSuccessResult,
+  { id: string; payload: SaveCandidateEducationPayload },
+  { state: ThunkRootState; rejectValue: CandidateProfileThunkError }
+>(
+  'candidateProfile/updateEducation',
+  async ({ id, payload }, { dispatch, getState, rejectWithValue, signal }) => {
+    const initialGeneration = getState().candidateProfile.sessionGeneration;
+    const ownerUserId = getState().auth.user?.id ?? null;
+    const requestSignal = combineAbortSignals(signal, sessionSignal());
+
+    try {
+      const response = await candidateProfileService.updateEducation(
+        id,
+        payload,
+        requestSignal,
+      );
+      if (
+        requestSignal.aborted ||
+        getState().candidateProfile.sessionGeneration !== initialGeneration
+      ) {
+        return rejectWithValue({ message: 'Session changed.', kind: 'cancelled' });
+      }
+      return {
+        education: response.data.education,
+        message: response.message ?? 'Education updated successfully.',
+        ownerUserId,
+        sessionGeneration: initialGeneration,
+      };
+    } catch (error) {
+      if (
+        isCancelledRequest(error, requestSignal) ||
+        getState().candidateProfile.sessionGeneration !== initialGeneration
+      ) {
+        return rejectWithValue({ message: 'Request cancelled.', kind: 'cancelled' });
+      }
+      if (isAccessDenied(error)) {
+        dispatch(logout());
+        return rejectWithValue({
+          message: extractErrorMessage(error, 'Candidate access denied.'),
+          kind: 'denied',
+        });
+      }
+      return rejectWithValue({
+        message: extractErrorMessage(error, 'Failed to update education.'),
+        kind: 'validation',
+        timelineFieldErrors: extractTimelineFieldErrors(error),
+      });
+    }
+  },
+);
+
+export const deleteEducationThunk = createAsyncThunk<
+  CandidateTimelineDeleteResult,
+  string,
+  { state: ThunkRootState; rejectValue: CandidateProfileThunkError }
+>(
+  'candidateProfile/deleteEducation',
+  async (id, { dispatch, getState, rejectWithValue, signal }) => {
+    const initialGeneration = getState().candidateProfile.sessionGeneration;
+    const ownerUserId = getState().auth.user?.id ?? null;
+    const requestSignal = combineAbortSignals(signal, sessionSignal());
+
+    try {
+      const response = await candidateProfileService.deleteEducation(
+        id,
+        requestSignal,
+      );
+      if (
+        requestSignal.aborted ||
+        getState().candidateProfile.sessionGeneration !== initialGeneration
+      ) {
+        return rejectWithValue({ message: 'Session changed.', kind: 'cancelled' });
+      }
+      return {
+        id,
+        message: response.message ?? 'Education deleted successfully.',
+        ownerUserId,
+        sessionGeneration: initialGeneration,
+      };
+    } catch (error) {
+      if (
+        isCancelledRequest(error, requestSignal) ||
+        getState().candidateProfile.sessionGeneration !== initialGeneration
+      ) {
+        return rejectWithValue({ message: 'Request cancelled.', kind: 'cancelled' });
+      }
+      if (isAccessDenied(error)) {
+        dispatch(logout());
+        return rejectWithValue({
+          message: extractErrorMessage(error, 'Candidate access denied.'),
+          kind: 'denied',
+        });
+      }
+      return rejectWithValue({
+        message: extractErrorMessage(error, 'Failed to delete education.'),
+        kind: 'validation',
       });
     }
   },
