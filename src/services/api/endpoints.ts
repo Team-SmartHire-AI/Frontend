@@ -22,6 +22,13 @@ export const API_ENDPOINTS = {
     GOOGLE: '/auth/google',
     GITHUB: '/auth/github',
   },
+  RESUMES: {
+    BASE: '/resumes',
+    RULES: '/resumes/rules',
+    BY_ID: (resumeId: string) => `/resumes/${resumeId}`,
+    ACTIVATE: (resumeId: string) => `/resumes/${resumeId}/activate`,
+    DOWNLOAD: (resumeId: string) => `/resumes/${resumeId}/download`,
+  },
   HEALTH: {
     IDENTITY: '/identity/health',
   },

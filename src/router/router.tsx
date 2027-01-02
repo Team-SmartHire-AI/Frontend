@@ -16,12 +16,14 @@ import {
   VerifyOtpPage,
 } from '../features/auth';
 import { CandidateDashboard } from '../features/candidate/CandidateDashboard';
+import { ResumesPage } from '../features/resume';
 import { AdminLayout, OrganizationLayout } from '../layouts';
 import { AdminLoginPage } from '../features/auth/pages/AdminLoginPage';
 import { AdminDashboard } from '../features/auth/pages/AdminDashboard';
 import { AdminRouteGuard } from './AdminRouteGuard';
 import { RecruiterRouteGuard, RoleHomeRoute } from './RecruiterRouteGuard';
 import {
+  CandidateRouteGuard,
   GuestOnlyRoute,
   ProtectedRoute,
   ResetPasswordRoute,
@@ -69,6 +71,18 @@ export const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: <CandidateDashboard /> },
+      {
+        path: ROUTES.CANDIDATE_RESUMES,
+        element: (
+          <CandidateRouteGuard>
+            <main className="p-4 sm:p-8">
+              <div className="mx-auto max-w-6xl">
+                <ResumesPage />
+              </div>
+            </main>
+          </CandidateRouteGuard>
+        ),
+      },
       // Reserved destinations render only the shared candidate layout.
       ...[
         ROUTES.CANDIDATE_JOBS,
@@ -79,7 +93,6 @@ export const router = createBrowserRouter([
         ROUTES.CANDIDATE_NOTIFICATIONS,
         ROUTES.CANDIDATE_SETTINGS,
         ROUTES.CANDIDATE_HELP,
-        ROUTES.CANDIDATE_RESUMES,
         ROUTES.CANDIDATE_PRACTICE,
       ].map((path) => ({ path, element: null })),
     ],

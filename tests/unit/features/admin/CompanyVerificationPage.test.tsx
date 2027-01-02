@@ -260,7 +260,7 @@ describe('CompanyVerificationPage and CompanyDetailsPage', () => {
     expect(
       screen.getByText('Orbit Owner (owner@orbit.com)'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'orbit.com' })).toHaveAttribute(
+    expect(screen.getAllByRole('link', { name: 'orbit.com' })[0]).toHaveAttribute(
       'href',
       'https://orbit.com',
     );

@@ -1,11 +1,7 @@
-import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAppSelector } from '../store/hooks';
 import { ROUTES } from './routes';
-
-interface GuardProps {
-  children: ReactNode;
-}
+import type { GuardProps } from './types/guard.types';
 
 export const ProtectedRoute = ({ children }: GuardProps) => {
   const { isAuthenticated, accessToken, user } = useAppSelector((state) => state.auth);
@@ -16,6 +12,25 @@ export const ProtectedRoute = ({ children }: GuardProps) => {
   }
 
   if (user?.role === 'ADMIN' && user.status === 'ACTIVE') return <Navigate to={ROUTES.ADMIN_DASHBOARD} replace />;
+  return <>{children}</>;
+};
+
+export const CandidateRouteGuard = ({ children }: GuardProps) => {
+  const { isAuthenticated, accessToken, user } = useAppSelector((state) => state.auth);
+  const hasSession = isAuthenticated && Boolean(accessToken);
+
+  if (!hasSession) {
+    return <Navigate to={ROUTES.LOGIN} replace />;
+  }
+
+  if (user?.role === 'ADMIN' && user.status === 'ACTIVE') {
+    return <Navigate to={ROUTES.ADMIN_DASHBOARD} replace />;
+  }
+
+  if (user?.role !== 'CANDIDATE' || user.status !== 'ACTIVE') {
+    return <Navigate to={ROUTES.HOME} replace />;
+  }
+
   return <>{children}</>;
 };
 
