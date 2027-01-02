@@ -72,6 +72,7 @@ export const CandidateProfilePage = ({
     loading,
     saving,
     error,
+    saveError,
     fieldErrors,
     successMessage,
     retryFetch,
@@ -427,6 +428,7 @@ export const CandidateProfilePage = ({
           initialName={authUser?.name ?? profileData?.name ?? ''}
           initialProfile={profileData}
           saving={saving}
+          apiError={saveError}
           fieldErrors={fieldErrors}
           onClose={() => {
             clearSaveError();

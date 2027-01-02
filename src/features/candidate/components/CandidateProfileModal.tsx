@@ -14,6 +14,7 @@ interface CandidateProfileModalProps {
   initialName?: string;
   initialProfile: CandidateProfile | null;
   saving?: boolean;
+  apiError?: string | null;
   fieldErrors?: CandidateProfileFieldErrors;
   onClose: () => void;
   onSave: (values: CandidateProfileFormValues) => void | Promise<void>;
@@ -41,6 +42,7 @@ export const CandidateProfileModal = ({
   initialName = '',
   initialProfile,
   saving = false,
+  apiError = null,
   fieldErrors: apiFieldErrors = {},
   onClose,
   onSave,
@@ -283,6 +285,14 @@ export const CandidateProfileModal = ({
           noValidate
           className="flex-1 space-y-4 overflow-y-auto px-6 py-5"
         >
+          {apiError && Object.keys(errors).length === 0 && (
+            <p
+              role="alert"
+              className="rounded-xl border border-[#fecaca] bg-[#fef2f2] px-3.5 py-2.5 text-xs font-medium text-[#dc2626]"
+            >
+              {apiError}
+            </p>
+          )}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label

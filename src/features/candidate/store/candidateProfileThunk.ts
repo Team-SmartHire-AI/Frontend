@@ -90,16 +90,6 @@ function isCancelledRequest(
   return false;
 }
 
-function isNotFoundError(error: unknown): boolean {
-  if (isNormalizedApiError(error)) {
-    return error.status === 404;
-  }
-  if (isAxiosError(error)) {
-    return error.response?.status === 404;
-  }
-  return false;
-}
-
 function normalizeFieldKey(
   rawPath?: string,
 ): CandidateProfileFieldErrorKey | null {
@@ -225,15 +215,6 @@ export const fetchCandidateProfileThunk = createAsyncThunk<
           message: 'Request cancelled.',
           kind: 'cancelled',
         });
-      }
-
-      if (isNotFoundError(error)) {
-        return {
-          profile: null,
-          message: null,
-          ownerUserId,
-          sessionGeneration: initialGeneration,
-        };
       }
 
       if (isAccessDenied(error)) {

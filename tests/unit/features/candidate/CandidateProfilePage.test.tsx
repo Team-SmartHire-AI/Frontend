@@ -427,4 +427,45 @@ describe('CandidateProfilePage', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('displays general saveError inside the modal when save fails without field errors', async () => {
+    const user = userEvent.setup();
+    mockedService.getProfile.mockResolvedValue({
+      success: true,
+      message: 'Fetched',
+      data: { profile: baseProfile },
+    });
+    mockedService.updateProfile.mockRejectedValue({
+      status: 500,
+      message: 'Something went wrong while saving profile.',
+    });
+
+    renderWithAuth(<CandidateProfilePage />);
+
+    await user.click(
+      await screen.findByRole('button', { name: /edit profile/i }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save profile' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByText('Failed to update candidate profile.'),
+    ).toBeInTheDocument();
+  });
+
+  it('treats unexpected 404 from getProfile as an API error with Retry instead of empty profile', async () => {
+    mockedService.getProfile.mockRejectedValueOnce({
+      status: 404,
+      message: 'Candidate profile endpoint not found.',
+    });
+
+    renderWithAuth(<CandidateProfilePage />);
+
+    expect(
+      await screen.findByText(
+        'Unable to load candidate profile. Check your connection and try again.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  });
 });
