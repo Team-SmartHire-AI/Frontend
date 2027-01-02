@@ -24,6 +24,7 @@ export const useResumes = () => {
     rules,
     totalCount,
     maxResumesPerUser,
+    fetchStatus,
     loading,
     uploading,
     replacingId,
@@ -65,7 +66,8 @@ export const useResumes = () => {
     Boolean(replacingId) ||
     Boolean(activatingId) ||
     Boolean(deletingId);
-  const isMutationBlocked = loading || isMutating;
+  const isAnyDownloading = Boolean(downloadingId);
+  const isMutationBlocked = loading || isMutating || fetchStatus !== 'success';
 
   const retryFetch = useCallback(() => {
     void dispatch(fetchResumesThunk());
@@ -155,9 +157,10 @@ export const useResumes = () => {
 
   const handleViewResume = useCallback(
     (resume: ResumeItem) => {
+      if (downloadingId) return;
       void dispatch(downloadResumeThunk(resume));
     },
-    [dispatch],
+    [dispatch, downloadingId],
   );
 
   const requestDelete = useCallback(
@@ -205,12 +208,14 @@ export const useResumes = () => {
     remainingSlots,
     isLimitReached,
     sortOrder,
+    fetchStatus,
     loading,
     uploading,
     replacingId,
     activatingId,
     deletingId,
     downloadingId,
+    isAnyDownloading,
     isMutating,
     error,
     successMessage,

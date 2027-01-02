@@ -471,4 +471,79 @@ describe('resumeSlice session-aware request tracking', () => {
     await fetchPromise;
     expect(store.getState().resume.loading).toBe(false);
   });
+
+  it('upserts on uploadResumeThunk.fulfilled without creating duplicate IDs', async () => {
+    const existing = makeResume('res-dup', 'old-name.pdf', true);
+    const updatedFromUpload = makeResume('res-dup', 'new-name.pdf', true);
+
+    mockedService.listResumes.mockResolvedValueOnce(
+      makeListResponse([existing]),
+    );
+    mockedService.uploadResume.mockResolvedValueOnce({
+      success: true,
+      message: 'ok',
+      data: { resume: updatedFromUpload },
+    });
+
+    const store = createStore();
+    signInAs(store, 'a');
+    await store.dispatch(fetchResumesThunk());
+
+    await store.dispatch(
+      uploadResumeThunk(
+        new File(['%PDF-1.7'], 'new-name.pdf', { type: 'application/pdf' }),
+      ),
+    );
+
+    expect(store.getState().resume.resumes).toEqual([updatedFromUpload]);
+    expect(store.getState().resume.totalCount).toBe(1);
+    expect(store.getState().resume.currentResume).toEqual(updatedFromUpload);
+  });
+
+  it('prevents concurrent downloadResumeThunk calls and preserves the active downloadingId', async () => {
+    const firstDownload = createDeferred<Blob>();
+    const resumeA = makeResume('res-a', 'a.pdf', true);
+    const resumeB = makeResume('res-b', 'b.pdf', false);
+    mockedService.downloadResume.mockImplementationOnce(
+      () => firstDownload.promise,
+    );
+
+    const store = createStore();
+    signInAs(store, 'a');
+
+    const pendingFirst = store.dispatch(downloadResumeThunk(resumeA));
+    expect(store.getState().resume.downloadingId).toBe('res-a');
+
+    const secondResult = await store.dispatch(downloadResumeThunk(resumeB));
+    expect(secondResult.meta.requestStatus).toBe('rejected');
+    expect(mockedService.downloadResume).toHaveBeenCalledTimes(1);
+    expect(store.getState().resume.downloadingId).toBe('res-a');
+
+    firstDownload.resolve(new Blob(['%PDF-1.7'], { type: 'application/pdf' }));
+    await pendingFirst;
+
+    expect(store.getState().resume.downloadingId).toBeNull();
+    expect(mockedTriggerDownload).toHaveBeenCalledTimes(1);
+  });
+
+  it('tracks fetchStatus transitions across idle, loading, failed, and success', async () => {
+    const deferred = createDeferred<ApiResponse<ResumeListData>>();
+    mockedService.listResumes
+      .mockImplementationOnce(() => deferred.promise)
+      .mockResolvedValueOnce(makeListResponse([]));
+
+    const store = createStore();
+    signInAs(store, 'a');
+    expect(store.getState().resume.fetchStatus).toBe('idle');
+
+    const failedFetch = store.dispatch(fetchResumesThunk());
+    expect(store.getState().resume.fetchStatus).toBe('loading');
+
+    deferred.reject(new Error('Network down'));
+    await failedFetch;
+    expect(store.getState().resume.fetchStatus).toBe('failed');
+
+    await store.dispatch(fetchResumesThunk());
+    expect(store.getState().resume.fetchStatus).toBe('success');
+  });
 });

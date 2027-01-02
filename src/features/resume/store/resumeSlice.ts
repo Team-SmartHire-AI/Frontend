@@ -7,7 +7,7 @@ import {
   resetPasswordThunk,
 } from '../../auth/store/authThunk';
 import { DEFAULT_RESUME_RULES } from '../constants/resume.constants';
-import type { ResumeState } from '../types/resume.types';
+import type { ResumeItem, ResumeState } from '../types/resume.types';
 import {
   activateResumeThunk,
   deleteResumeThunk,
@@ -22,6 +22,7 @@ const initialState: ResumeState = {
   ownerId: null,
   activeRequests: {},
   activeFetchRequestId: null,
+  fetchStatus: 'idle',
   resumes: [],
   currentResume: null,
   rules: DEFAULT_RESUME_RULES,
@@ -57,6 +58,22 @@ function consumeCurrentSessionRequest(state: ResumeState, requestId: string): bo
 function invalidatePendingFetch(state: ResumeState): void {
   state.activeFetchRequestId = null;
   state.loading = false;
+  if (state.fetchStatus === 'loading') {
+    state.fetchStatus = 'success';
+  }
+}
+
+function upsertResume(
+  resumes: ResumeItem[],
+  nextResume: ResumeItem,
+  excludeId?: string,
+): ResumeItem[] {
+  const filtered = resumes
+    .filter((item) => item.id !== excludeId && item.id !== nextResume.id)
+    .map((item) =>
+      nextResume.isCurrent ? { ...item, isCurrent: false } : item,
+    );
+  return [nextResume, ...filtered];
 }
 
 const resumeSlice = createSlice({
@@ -84,6 +101,7 @@ const resumeSlice = createSlice({
       .addCase(fetchResumesThunk.pending, (state, action) => {
         trackRequest(state, action.meta.requestId);
         state.activeFetchRequestId = action.meta.requestId;
+        state.fetchStatus = 'loading';
         state.loading = true;
         state.error = null;
       })
@@ -91,6 +109,7 @@ const resumeSlice = createSlice({
         if (!consumeCurrentSessionRequest(state, action.meta.requestId)) return;
         if (state.activeFetchRequestId !== action.meta.requestId) return;
         state.activeFetchRequestId = null;
+        state.fetchStatus = 'success';
         state.loading = false;
         state.ownerId = action.payload.ownerId;
         state.resumes = action.payload.list.resumes;
@@ -105,7 +124,11 @@ const resumeSlice = createSlice({
         if (state.activeFetchRequestId !== action.meta.requestId) return;
         state.activeFetchRequestId = null;
         state.loading = false;
-        if (action.meta.aborted || action.payload?.kind === 'stale') return;
+        if (action.meta.aborted || action.payload?.kind === 'stale') {
+          state.fetchStatus = state.resumes.length > 0 ? 'success' : 'idle';
+          return;
+        }
+        state.fetchStatus = 'failed';
         state.error =
           action.payload?.message ??
           'Unable to load your resumes. Please try again.';
@@ -121,14 +144,10 @@ const resumeSlice = createSlice({
         invalidatePendingFetch(state);
         state.uploading = false;
         const created = action.payload;
+        state.resumes = upsertResume(state.resumes, created);
         if (created.isCurrent) {
-          state.resumes = state.resumes.map((item) => ({
-            ...item,
-            isCurrent: false,
-          }));
           state.currentResume = created;
         }
-        state.resumes.unshift(created);
         state.totalCount = state.resumes.length;
         state.successMessage = `"${created.fileName}" uploaded and set as your primary resume.`;
       })
@@ -150,10 +169,7 @@ const resumeSlice = createSlice({
         invalidatePendingFetch(state);
         state.replacingId = null;
         const { previousId, resume } = action.payload;
-        state.resumes = state.resumes
-          .filter((item) => item.id !== previousId)
-          .map((item) => (resume.isCurrent ? { ...item, isCurrent: false } : item));
-        state.resumes.unshift(resume);
+        state.resumes = upsertResume(state.resumes, resume, previousId);
         if (resume.isCurrent) {
           state.currentResume = resume;
         }

@@ -11,6 +11,7 @@ export const ResumeCard = ({
   isActivating = false,
   isDeleting = false,
   isDownloading = false,
+  isAnyDownloading = false,
   isMutating = false,
   onSetPrimary,
   onView,
@@ -77,7 +78,7 @@ export const ResumeCard = ({
 
           <button
             type="button"
-            disabled={isBusy || isInfected}
+            disabled={isBusy || isAnyDownloading || isInfected}
             onClick={() => onView(resume)}
             className="cursor-pointer whitespace-nowrap py-1 text-xs font-semibold text-[#5948ce] transition-colors hover:text-[#4636b2] disabled:cursor-not-allowed disabled:opacity-50"
           >

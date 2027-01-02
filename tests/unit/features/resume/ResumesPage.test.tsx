@@ -333,4 +333,79 @@ describe('ResumesPage', () => {
     expect(promotedCard).not.toBeNull();
     expect(within(promotedCard!).getByText('Primary')).toBeInTheDocument();
   });
+
+  it('disables all View buttons while a resume download is in progress', async () => {
+    let resolveDownload!: (value: Blob) => void;
+    mockedService.downloadResume.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveDownload = resolve;
+        }),
+    );
+
+    const createObjectURL = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockReturnValue('blob:mock-url');
+    const revokeObjectURL = vi
+      .spyOn(URL, 'revokeObjectURL')
+      .mockImplementation(() => undefined);
+
+    const { user } = renderWithProviders(<ResumesPage />);
+    await screen.findByText('Resume-1.pdf');
+
+    const viewButtons = screen.getAllByRole('button', { name: 'View' });
+    await user.click(viewButtons[0]);
+
+    expect(await screen.findByRole('button', { name: 'Opening…' })).toBeDisabled();
+    screen.getAllByRole('button', { name: 'View' }).forEach((button) => {
+      expect(button).toBeDisabled();
+    });
+    expect(mockedService.downloadResume).toHaveBeenCalledTimes(1);
+
+    resolveDownload(new Blob(['%PDF-1.7'], { type: 'application/pdf' }));
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('button', { name: 'Opening…' }),
+      ).not.toBeInTheDocument();
+    });
+    screen.getAllByRole('button', { name: 'View' }).forEach((button) => {
+      expect(button).toBeEnabled();
+    });
+
+    createObjectURL.mockRestore();
+    revokeObjectURL.mockRestore();
+  });
+
+  it('shows an error state with Retry instead of empty state when initial fetch fails', async () => {
+    mockedService.listResumes
+      .mockRejectedValueOnce(new Error('Network error'))
+      .mockResolvedValueOnce({
+        success: true,
+        message: 'ok',
+        data: {
+          resumes: SAMPLE_RESUMES,
+          currentResume: SAMPLE_RESUMES[0],
+          totalCount: 3,
+          maxResumesPerUser: 5,
+        },
+      });
+
+    const { user } = renderWithProviders(<ResumesPage />);
+
+    expect(
+      await screen.findByText('Unable to load your resumes'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Network error')).toBeInTheDocument();
+    expect(screen.queryByText('No resumes uploaded yet')).not.toBeInTheDocument();
+    expect(screen.queryByText(/0 of 5 used/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/You can add 5 more resumes/i),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '+ Add resume' })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Resume-1.pdf')).toBeInTheDocument();
+    expect(screen.getByText('3 of 5 used')).toBeInTheDocument();
+  });
 });

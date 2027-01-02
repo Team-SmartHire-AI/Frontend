@@ -23,7 +23,12 @@ interface ResumeThunkState {
   };
   resume: Pick<
     ResumeState,
-    'loading' | 'uploading' | 'replacingId' | 'activatingId' | 'deletingId'
+    | 'loading'
+    | 'uploading'
+    | 'replacingId'
+    | 'activatingId'
+    | 'deletingId'
+    | 'downloadingId'
   >;
 }
 
@@ -408,5 +413,8 @@ export const downloadResumeThunk = createAsyncThunk<
         rejectWithValue,
       ) as ReturnType<typeof rejectWithValue>;
     }
+  },
+  {
+    condition: (_, { getState }) => getState().resume.downloadingId === null,
   },
 );

@@ -20,12 +20,14 @@ export const ResumesPage = () => {
     remainingSlots,
     isLimitReached,
     sortOrder,
+    fetchStatus,
     loading,
     uploading,
     replacingId,
     activatingId,
     deletingId,
     downloadingId,
+    isAnyDownloading,
     isMutating,
     error,
     successMessage,
@@ -51,6 +53,10 @@ export const ResumesPage = () => {
   const formatsLabel = formatAcceptedFormats(rules.acceptedFormats);
   const maxSizeLabel = formatMaxSizeLabel(rules.maxSizeBytes);
   const isSubmittingModal = uploading || Boolean(replacingId);
+  const hasInitialFetchFailed =
+    fetchStatus === 'failed' && resumes.length === 0;
+  const isAddDisabled =
+    isLimitReached || loading || isMutating || fetchStatus !== 'success';
 
   return (
     <div className="min-w-0 space-y-5 sm:space-y-6">
@@ -66,21 +72,23 @@ export const ResumesPage = () => {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 sm:shrink-0 sm:justify-end">
-          <span
-            className={`inline-flex items-center whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold ${
-              isLimitReached
-                ? 'bg-[#fef3c7] text-[#b45309]'
-                : 'bg-[#e6f9f0] text-[#0d8a53]'
-            }`}
-          >
-            {totalCount} of {maxResumesPerUser} used
-          </span>
+          {!hasInitialFetchFailed && (
+            <span
+              className={`inline-flex items-center whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold ${
+                isLimitReached
+                  ? 'bg-[#fef3c7] text-[#b45309]'
+                  : 'bg-[#e6f9f0] text-[#0d8a53]'
+              }`}
+            >
+              {totalCount} of {maxResumesPerUser} used
+            </span>
+          )}
 
           <Button
             type="button"
             variant="purple"
             size="md"
-            disabled={isLimitReached || loading || isMutating}
+            disabled={isAddDisabled}
             onClick={openUploadModal}
             className="whitespace-nowrap"
           >
@@ -103,7 +111,7 @@ export const ResumesPage = () => {
         </p>
       </section>
 
-      {error && !uploadModalOpen && (
+      {error && !uploadModalOpen && !hasInitialFetchFailed && (
         <Alert
           type="error"
           title="Resume action failed"
@@ -141,14 +149,36 @@ export const ResumesPage = () => {
           </button>
         </div>
 
-        {loading ? (
+        {loading || fetchStatus === 'idle' ? (
           <div
             role="status"
             className="rounded-2xl border border-[#e6eaf3] bg-white p-6 text-center text-sm text-[#64748b] sm:p-8"
           >
             Loading your resumes…
           </div>
-        ) : resumes.length === 0 ? (
+        ) : hasInitialFetchFailed ? (
+          <div
+            role="alert"
+            className="rounded-2xl border border-[#fecaca] bg-[#fef2f2] p-6 text-center sm:p-8"
+          >
+            <p className="text-sm font-semibold text-[#991b1b]">
+              Unable to load your resumes
+            </p>
+            <p className="mt-1 text-xs text-[#b91c1c]">
+              {error ?? 'Please check your connection and try again.'}
+            </p>
+            <div className="mt-4 flex justify-center">
+              <Button
+                type="button"
+                variant="neutral"
+                size="md"
+                onClick={retryFetch}
+              >
+                Retry
+              </Button>
+            </div>
+          </div>
+        ) : fetchStatus === 'success' && resumes.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[#dce1eb] bg-white p-6 text-center sm:p-8">
             <p className="text-sm font-semibold text-[#101b35]">
               No resumes uploaded yet
@@ -162,21 +192,11 @@ export const ResumesPage = () => {
                 type="button"
                 variant="purple"
                 size="md"
-                disabled={loading || isMutating}
+                disabled={isAddDisabled}
                 onClick={openUploadModal}
               >
                 + Add resume
               </Button>
-              {error && (
-                <Button
-                  type="button"
-                  variant="neutral"
-                  size="md"
-                  onClick={retryFetch}
-                >
-                  Retry
-                </Button>
-              )}
             </div>
           </div>
         ) : (
@@ -189,6 +209,7 @@ export const ResumesPage = () => {
                 isActivating={activatingId === resume.id}
                 isDeleting={deletingId === resume.id}
                 isDownloading={downloadingId === resume.id}
+                isAnyDownloading={isAnyDownloading}
                 isMutating={isMutating}
                 onSetPrimary={handleSetPrimary}
                 onView={(item) => {
@@ -203,7 +224,7 @@ export const ResumesPage = () => {
       </section>
 
       {/* Remaining slots / footer banner */}
-      {isLimitReached ? (
+      {hasInitialFetchFailed ? null : isLimitReached ? (
         <section className="rounded-2xl border border-[#fde68a] bg-[#fffbeb] px-4 py-3.5 sm:px-6 sm:py-4">
           <p className="text-sm font-semibold text-[#92400e]">
             Resume limit reached ({totalCount} of {maxResumesPerUser} used)
@@ -215,7 +236,7 @@ export const ResumesPage = () => {
       ) : (
         <button
           type="button"
-          disabled={loading || isMutating}
+          disabled={isAddDisabled}
           onClick={openUploadModal}
           className="w-full cursor-pointer rounded-2xl border border-[#eef0f6] bg-[#fafbfe] px-4 py-3.5 text-left transition-colors hover:border-[#d5dcf0] hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-[#eef0f6] disabled:hover:bg-[#fafbfe] sm:px-6 sm:py-4"
         >

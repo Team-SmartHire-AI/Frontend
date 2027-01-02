@@ -26,11 +26,14 @@ export interface ResumeListData {
 
 export type ResumeSortOrder = 'newest' | 'oldest';
 
+export type ResumeFetchStatus = 'idle' | 'loading' | 'success' | 'failed';
+
 export interface ResumeState {
   sessionVersion: number;
   ownerId: string | null;
   activeRequests: Record<string, number>;
   activeFetchRequestId: string | null;
+  fetchStatus: ResumeFetchStatus;
   resumes: ResumeItem[];
   currentResume: ResumeItem | null;
   rules: ResumeRules;
@@ -52,6 +55,7 @@ export interface ResumeCardProps {
   isActivating?: boolean;
   isDeleting?: boolean;
   isDownloading?: boolean;
+  isAnyDownloading?: boolean;
   isMutating?: boolean;
   onSetPrimary: (resumeId: string) => void;
   onView: (resume: ResumeItem) => void;
