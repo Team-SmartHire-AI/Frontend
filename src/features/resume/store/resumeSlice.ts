@@ -21,6 +21,7 @@ const initialState: ResumeState = {
   sessionVersion: 0,
   ownerId: null,
   activeRequests: {},
+  activeFetchRequestId: null,
   resumes: [],
   currentResume: null,
   rules: DEFAULT_RESUME_RULES,
@@ -53,6 +54,11 @@ function consumeCurrentSessionRequest(state: ResumeState, requestId: string): bo
   return startedInSession !== undefined && startedInSession === state.sessionVersion;
 }
 
+function invalidatePendingFetch(state: ResumeState): void {
+  state.activeFetchRequestId = null;
+  state.loading = false;
+}
+
 const resumeSlice = createSlice({
   name: 'resume',
   initialState,
@@ -77,11 +83,14 @@ const resumeSlice = createSlice({
     builder
       .addCase(fetchResumesThunk.pending, (state, action) => {
         trackRequest(state, action.meta.requestId);
+        state.activeFetchRequestId = action.meta.requestId;
         state.loading = true;
         state.error = null;
       })
       .addCase(fetchResumesThunk.fulfilled, (state, action) => {
         if (!consumeCurrentSessionRequest(state, action.meta.requestId)) return;
+        if (state.activeFetchRequestId !== action.meta.requestId) return;
+        state.activeFetchRequestId = null;
         state.loading = false;
         state.ownerId = action.payload.ownerId;
         state.resumes = action.payload.list.resumes;
@@ -93,8 +102,10 @@ const resumeSlice = createSlice({
       })
       .addCase(fetchResumesThunk.rejected, (state, action) => {
         if (!consumeCurrentSessionRequest(state, action.meta.requestId)) return;
-        if (action.meta.aborted || action.payload?.kind === 'stale') return;
+        if (state.activeFetchRequestId !== action.meta.requestId) return;
+        state.activeFetchRequestId = null;
         state.loading = false;
+        if (action.meta.aborted || action.payload?.kind === 'stale') return;
         state.error =
           action.payload?.message ??
           'Unable to load your resumes. Please try again.';
@@ -107,6 +118,7 @@ const resumeSlice = createSlice({
       })
       .addCase(uploadResumeThunk.fulfilled, (state, action) => {
         if (!consumeCurrentSessionRequest(state, action.meta.requestId)) return;
+        invalidatePendingFetch(state);
         state.uploading = false;
         const created = action.payload;
         if (created.isCurrent) {
@@ -122,8 +134,8 @@ const resumeSlice = createSlice({
       })
       .addCase(uploadResumeThunk.rejected, (state, action) => {
         if (!consumeCurrentSessionRequest(state, action.meta.requestId)) return;
-        if (action.meta.aborted || action.payload?.kind === 'stale') return;
         state.uploading = false;
+        if (action.meta.aborted || action.payload?.kind === 'stale') return;
         state.error =
           action.payload?.message ?? 'Failed to upload resume. Please try again.';
       })
@@ -135,6 +147,7 @@ const resumeSlice = createSlice({
       })
       .addCase(replaceResumeThunk.fulfilled, (state, action) => {
         if (!consumeCurrentSessionRequest(state, action.meta.requestId)) return;
+        invalidatePendingFetch(state);
         state.replacingId = null;
         const { previousId, resume } = action.payload;
         state.resumes = state.resumes
@@ -149,8 +162,8 @@ const resumeSlice = createSlice({
       })
       .addCase(replaceResumeThunk.rejected, (state, action) => {
         if (!consumeCurrentSessionRequest(state, action.meta.requestId)) return;
-        if (action.meta.aborted || action.payload?.kind === 'stale') return;
         state.replacingId = null;
+        if (action.meta.aborted || action.payload?.kind === 'stale') return;
         state.error =
           action.payload?.message ??
           'Failed to replace resume. Your previous resume is still active.';
@@ -163,6 +176,7 @@ const resumeSlice = createSlice({
       })
       .addCase(activateResumeThunk.fulfilled, (state, action) => {
         if (!consumeCurrentSessionRequest(state, action.meta.requestId)) return;
+        invalidatePendingFetch(state);
         state.activatingId = null;
         const active = action.payload;
         state.resumes = state.resumes.map((item) => ({
@@ -174,8 +188,8 @@ const resumeSlice = createSlice({
       })
       .addCase(activateResumeThunk.rejected, (state, action) => {
         if (!consumeCurrentSessionRequest(state, action.meta.requestId)) return;
-        if (action.meta.aborted || action.payload?.kind === 'stale') return;
         state.activatingId = null;
+        if (action.meta.aborted || action.payload?.kind === 'stale') return;
         state.error =
           action.payload?.message ??
           'Failed to set primary resume. Please try again.';
@@ -188,6 +202,7 @@ const resumeSlice = createSlice({
       })
       .addCase(deleteResumeThunk.fulfilled, (state, action) => {
         if (!consumeCurrentSessionRequest(state, action.meta.requestId)) return;
+        invalidatePendingFetch(state);
         state.deletingId = null;
         const deletedId = action.payload;
         state.resumes = state.resumes.filter((item) => item.id !== deletedId);
@@ -199,8 +214,8 @@ const resumeSlice = createSlice({
       })
       .addCase(deleteResumeThunk.rejected, (state, action) => {
         if (!consumeCurrentSessionRequest(state, action.meta.requestId)) return;
-        if (action.meta.aborted || action.payload?.kind === 'stale') return;
         state.deletingId = null;
+        if (action.meta.aborted || action.payload?.kind === 'stale') return;
         state.error =
           action.payload?.message ?? 'Failed to delete resume. Please try again.';
       })
@@ -211,12 +226,16 @@ const resumeSlice = createSlice({
       })
       .addCase(downloadResumeThunk.fulfilled, (state, action) => {
         if (!consumeCurrentSessionRequest(state, action.meta.requestId)) return;
-        state.downloadingId = null;
+        if (state.downloadingId === action.meta.arg.id) {
+          state.downloadingId = null;
+        }
       })
       .addCase(downloadResumeThunk.rejected, (state, action) => {
         if (!consumeCurrentSessionRequest(state, action.meta.requestId)) return;
+        if (state.downloadingId === action.meta.arg.id) {
+          state.downloadingId = null;
+        }
         if (action.meta.aborted || action.payload?.kind === 'stale') return;
-        state.downloadingId = null;
         state.error =
           action.payload?.message ??
           'Unable to open resume. Please try again.';

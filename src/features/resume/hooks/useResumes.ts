@@ -65,6 +65,7 @@ export const useResumes = () => {
     Boolean(replacingId) ||
     Boolean(activatingId) ||
     Boolean(deletingId);
+  const isMutationBlocked = loading || isMutating;
 
   const retryFetch = useCallback(() => {
     void dispatch(fetchResumesThunk());
@@ -75,22 +76,22 @@ export const useResumes = () => {
   }, []);
 
   const openUploadModal = useCallback(() => {
-    if (isMutating) return;
+    if (isMutationBlocked) return;
     setReplaceTarget(null);
     setModalError(null);
     dispatch(clearResumeError());
     setUploadModalOpen(true);
-  }, [dispatch, isMutating]);
+  }, [dispatch, isMutationBlocked]);
 
   const openReplaceModal = useCallback(
     (resume: ResumeItem) => {
-      if (isMutating) return;
+      if (isMutationBlocked) return;
       setReplaceTarget(resume);
       setModalError(null);
       dispatch(clearResumeError());
       setUploadModalOpen(true);
     },
-    [dispatch, isMutating],
+    [dispatch, isMutationBlocked],
   );
 
   const closeUploadModal = useCallback(() => {
@@ -101,7 +102,7 @@ export const useResumes = () => {
 
   const submitFile = useCallback(
     async (file: File) => {
-      if (isMutating) return false;
+      if (isMutationBlocked) return false;
       const validationError = validateResumeFile(file, rules);
       if (validationError) {
         setModalError(validationError);
@@ -132,12 +133,12 @@ export const useResumes = () => {
         return false;
       }
     },
-    [dispatch, isMutating, replaceTarget, rules],
+    [dispatch, isMutationBlocked, replaceTarget, rules],
   );
 
   const handleSetPrimary = useCallback(
     (resumeId: string) => {
-      if (isMutating) return;
+      if (isMutationBlocked) return;
       const target = resumes.find((item) => item.id === resumeId);
       if (target?.scanStatus === 'INFECTED') {
         dispatch(
@@ -149,7 +150,7 @@ export const useResumes = () => {
       }
       void dispatch(activateResumeThunk(resumeId));
     },
-    [dispatch, isMutating, resumes],
+    [dispatch, isMutationBlocked, resumes],
   );
 
   const handleViewResume = useCallback(
@@ -161,10 +162,10 @@ export const useResumes = () => {
 
   const requestDelete = useCallback(
     (resume: ResumeItem) => {
-      if (isMutating) return;
+      if (isMutationBlocked) return;
       setDeleteTarget(resume);
     },
-    [isMutating],
+    [isMutationBlocked],
   );
 
   const cancelDelete = useCallback(() => {
@@ -172,7 +173,7 @@ export const useResumes = () => {
   }, []);
 
   const confirmDelete = useCallback(async () => {
-    if (!deleteTarget || isMutating) return;
+    if (!deleteTarget || isMutationBlocked) return;
     const wasCurrent = deleteTarget.isCurrent;
     try {
       await dispatch(deleteResumeThunk(deleteTarget.id)).unwrap();
@@ -185,7 +186,7 @@ export const useResumes = () => {
     } finally {
       setDeleteTarget(null);
     }
-  }, [deleteTarget, dispatch, isMutating]);
+  }, [deleteTarget, dispatch, isMutationBlocked]);
 
   const clearError = useCallback(() => {
     dispatch(clearResumeError());

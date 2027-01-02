@@ -30,6 +30,7 @@ export interface ResumeState {
   sessionVersion: number;
   ownerId: string | null;
   activeRequests: Record<string, number>;
+  activeFetchRequestId: string | null;
   resumes: ResumeItem[];
   currentResume: ResumeItem | null;
   rules: ResumeRules;

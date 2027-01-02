@@ -1,6 +1,6 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import { isAxiosError } from 'axios';
-import { isAccessDenied } from '../../../services/api/refresh';
+import { InvalidSession } from '../../../services/api/refresh';
 import { sessionSignal } from '../../../services/api/session';
 import type { NormalizedApiError } from '../../../services/api/types/axios.types';
 import type { ApiErrorResponse } from '../../../types/api.types';
@@ -23,7 +23,7 @@ interface ResumeThunkState {
   };
   resume: Pick<
     ResumeState,
-    'uploading' | 'replacingId' | 'activatingId' | 'deletingId'
+    'loading' | 'uploading' | 'replacingId' | 'activatingId' | 'deletingId'
   >;
 }
 
@@ -32,9 +32,11 @@ interface ThunkConfig {
   rejectValue: ResumeThunkError;
 }
 
-function isResumeMutating(state: ResumeThunkState): boolean {
-  const { uploading, replacingId, activatingId, deletingId } = state.resume;
-  return (
+function canStartResumeMutation(state: ResumeThunkState): boolean {
+  const { loading, uploading, replacingId, activatingId, deletingId } =
+    state.resume;
+  return !(
+    loading ||
     uploading ||
     Boolean(replacingId) ||
     Boolean(activatingId) ||
@@ -81,6 +83,24 @@ function isCancelledRequest(
   if (isNormalizedApiError(error) && error.isCancelled) return true;
   if (isAxiosError(error) && error.code === 'ERR_CANCELED') return true;
   return false;
+}
+
+function isAuthFailure(error: unknown): boolean {
+  if (error instanceof InvalidSession) {
+    return true;
+  }
+  if (isNormalizedApiError(error)) {
+    return error.status === 401;
+  }
+  if (isAxiosError(error)) {
+    return error.response?.status === 401;
+  }
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'status' in error &&
+    error.status === 401
+  );
 }
 
 function extractErrorMessage(error: unknown, fallbackMessage: string): string {
@@ -132,7 +152,7 @@ function handleThunkError(
     return rejectWithValue(staleError());
   }
 
-  if (isAccessDenied(error)) {
+  if (isAuthFailure(error)) {
     dispatch(logout());
     return rejectWithValue({
       message: extractErrorMessage(
@@ -229,7 +249,7 @@ export const uploadResumeThunk = createAsyncThunk<
     }
   },
   {
-    condition: (_, { getState }) => !isResumeMutating(getState()),
+    condition: (_, { getState }) => canStartResumeMutation(getState()),
   },
 );
 
@@ -274,7 +294,7 @@ export const replaceResumeThunk = createAsyncThunk<
     }
   },
   {
-    condition: (_, { getState }) => !isResumeMutating(getState()),
+    condition: (_, { getState }) => canStartResumeMutation(getState()),
   },
 );
 
@@ -315,7 +335,7 @@ export const activateResumeThunk = createAsyncThunk<
     }
   },
   {
-    condition: (_, { getState }) => !isResumeMutating(getState()),
+    condition: (_, { getState }) => canStartResumeMutation(getState()),
   },
 );
 
@@ -349,7 +369,7 @@ export const deleteResumeThunk = createAsyncThunk<string, string, ThunkConfig>(
     }
   },
   {
-    condition: (_, { getState }) => !isResumeMutating(getState()),
+    condition: (_, { getState }) => canStartResumeMutation(getState()),
   },
 );
 
