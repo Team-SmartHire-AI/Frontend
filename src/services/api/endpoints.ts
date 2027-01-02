@@ -9,6 +9,9 @@ export const API_ENDPOINTS = {
   ORGANIZATION: {
     PROFILE: '/organization/profile',
   },
+  CANDIDATE: {
+    PROFILE: '/candidate/profile',
+  },
   AUTH: {
     LOGIN: '/auth/login',
     REGISTER: '/auth/register',

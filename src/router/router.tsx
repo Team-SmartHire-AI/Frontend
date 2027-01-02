@@ -5,6 +5,7 @@ import {
   CompanyJobsPage,
   CompanyVerificationPage,
 } from '../features/admin';
+import { CandidateProfilePage } from '../features/candidate';
 import { OrganizationProfilePage } from '../features/organization';
 import {
   CandidateRegister,
@@ -16,10 +17,11 @@ import {
   VerifyOtpPage,
 } from '../features/auth';
 import { CandidateDashboard } from '../features/candidate/CandidateDashboard';
-import { AdminLayout, OrganizationLayout } from '../layouts';
+import { AdminLayout, CandidateLayout, OrganizationLayout } from '../layouts';
 import { AdminLoginPage } from '../features/auth/pages/AdminLoginPage';
 import { AdminDashboard } from '../features/auth/pages/AdminDashboard';
 import { AdminRouteGuard } from './AdminRouteGuard';
+import { CandidateRouteGuard } from './CandidateRouteGuard';
 import { RecruiterRouteGuard, RoleHomeRoute } from './RecruiterRouteGuard';
 import {
   GuestOnlyRoute,
@@ -61,6 +63,20 @@ export const router = createBrowserRouter([
     ],
   },
   {
+    element: <CandidateRouteGuard />,
+    children: [
+      {
+        element: <CandidateLayout />,
+        children: [
+          {
+            path: ROUTES.CANDIDATE_PROFILE,
+            element: <CandidateProfilePage />,
+          },
+        ],
+      },
+    ],
+  },
+  {
     path: ROUTES.HOME,
     element: (
       <ProtectedRoute>
@@ -75,7 +91,6 @@ export const router = createBrowserRouter([
         ROUTES.CANDIDATE_APPLICATIONS,
         ROUTES.CANDIDATE_SAVED_JOBS,
         ROUTES.CANDIDATE_INTERVIEWS,
-        ROUTES.CANDIDATE_PROFILE,
         ROUTES.CANDIDATE_NOTIFICATIONS,
         ROUTES.CANDIDATE_SETTINGS,
         ROUTES.CANDIDATE_HELP,

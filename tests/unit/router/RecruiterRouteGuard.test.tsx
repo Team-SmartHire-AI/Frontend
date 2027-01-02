@@ -22,6 +22,13 @@ function renderGuard(authState: {
         isAuthenticated: authState.isAuthenticated,
         loading: false,
         error: null,
+        otpEmail: null,
+        otpPurpose: null,
+        resetToken: null,
+        userRole: null,
+        sessionGeneration: 0,
+        pendingVerificationEmail: null,
+        otpResentMessage: null,
       },
     },
   });

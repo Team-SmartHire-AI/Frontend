@@ -15,6 +15,9 @@ export type {
 export { Dropdown } from './Dropdown';
 export type { DropdownOption, DropdownProps } from './Dropdown';
 
+export { ImageCropModal } from './ImageCropModal';
+export type { CropShape, ImageCropModalProps } from './ImageCropModal';
+
 export { Input } from './Input';
 export type { InputProps } from './Input';
 
