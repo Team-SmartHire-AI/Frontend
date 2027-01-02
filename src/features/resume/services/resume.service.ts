@@ -74,10 +74,10 @@ export const resumeService = {
     return response.data;
   },
 
-  async downloadResume(resumeId: string): Promise<Blob> {
+  async downloadResume(resumeId: string, signal?: AbortSignal): Promise<Blob> {
     const response = await axiosInstance.get<Blob>(
       API_ENDPOINTS.RESUMES.DOWNLOAD(resumeId),
-      { responseType: 'blob' },
+      { responseType: 'blob', signal },
     );
     return response.data;
   },

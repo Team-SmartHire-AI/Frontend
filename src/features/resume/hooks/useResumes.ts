@@ -1,16 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../../store/hooks';
 import { validateResumeFile } from '../constants/resume.constants';
-import { resumeService } from '../services/resume.service';
 import {
   clearResumeError,
   clearResumeSuccess,
-  setDownloadingResumeId,
   setResumeError,
 } from '../store/resumeSlice';
 import {
   activateResumeThunk,
   deleteResumeThunk,
+  downloadResumeThunk,
   fetchResumesThunk,
   replaceResumeThunk,
   uploadResumeThunk,
@@ -34,14 +33,6 @@ export const useResumes = () => {
     error,
     successMessage,
   } = useAppSelector((state) => state.resume);
-  const sessionGeneration = useAppSelector(
-    (state) => state.auth.sessionGeneration,
-  );
-  const sessionGenerationRef = useRef(sessionGeneration);
-
-  useEffect(() => {
-    sessionGenerationRef.current = sessionGeneration;
-  }, [sessionGeneration]);
 
   const [sortOrder, setSortOrder] = useState<ResumeSortOrder>('newest');
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
@@ -162,35 +153,8 @@ export const useResumes = () => {
   );
 
   const handleViewResume = useCallback(
-    async (resume: ResumeItem) => {
-      const startSession = sessionGenerationRef.current;
-      dispatch(setDownloadingResumeId(resume.id));
-      dispatch(clearResumeError());
-      try {
-        const blob = await resumeService.downloadResume(resume.id);
-        if (sessionGenerationRef.current !== startSession) return;
-        const objectUrl = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = objectUrl;
-        link.download = resume.fileName;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        URL.revokeObjectURL(objectUrl);
-      } catch {
-        if (sessionGenerationRef.current !== startSession) return;
-        dispatch(
-          setResumeError(
-            resume.scanStatus === 'INFECTED'
-              ? 'This resume is blocked for security reasons.'
-              : 'Unable to open resume. Please try again.',
-          ),
-        );
-      } finally {
-        if (sessionGenerationRef.current === startSession) {
-          dispatch(setDownloadingResumeId(null));
-        }
-      }
+    (resume: ResumeItem) => {
+      void dispatch(downloadResumeThunk(resume));
     },
     [dispatch],
   );

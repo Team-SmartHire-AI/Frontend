@@ -1,6 +1,7 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import { isAxiosError } from 'axios';
 import { isAccessDenied } from '../../../services/api/refresh';
+import { sessionSignal } from '../../../services/api/session';
 import type { NormalizedApiError } from '../../../services/api/types/axios.types';
 import type { ApiErrorResponse } from '../../../types/api.types';
 import { logout } from '../../auth/store/authSlice';
@@ -13,6 +14,7 @@ import type {
   ResumeState,
   ResumeThunkError,
 } from '../types/resume.types';
+import { triggerResumeFileDownload } from '../utils/downloadResumeFile';
 
 interface ResumeThunkState {
   auth: {
@@ -25,6 +27,11 @@ interface ResumeThunkState {
   >;
 }
 
+interface ThunkConfig {
+  state: ResumeThunkState;
+  rejectValue: ResumeThunkError;
+}
+
 function isResumeMutating(state: ResumeThunkState): boolean {
   const { uploading, replacingId, activatingId, deletingId } = state.resume;
   return (
@@ -35,9 +42,23 @@ function isResumeMutating(state: ResumeThunkState): boolean {
   );
 }
 
-interface ThunkConfig {
-  state: ResumeThunkState;
-  rejectValue: ResumeThunkError;
+function combineAbortSignals(
+  thunkSignal: AbortSignal,
+  activeSessionSignal: AbortSignal,
+): AbortSignal {
+  if (typeof AbortSignal.any === 'function') {
+    return AbortSignal.any([thunkSignal, activeSessionSignal]);
+  }
+
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (thunkSignal.aborted || activeSessionSignal.aborted) {
+    controller.abort();
+    return controller.signal;
+  }
+  thunkSignal.addEventListener('abort', abort, { once: true });
+  activeSessionSignal.addEventListener('abort', abort, { once: true });
+  return controller.signal;
 }
 
 function isNormalizedApiError(error: unknown): error is NormalizedApiError {
@@ -50,6 +71,16 @@ function isNormalizedApiError(error: unknown): error is NormalizedApiError {
     typeof candidate.message === 'string' &&
     typeof candidate.isCancelled === 'boolean'
   );
+}
+
+function isCancelledRequest(
+  error: unknown,
+  requestSignal: AbortSignal,
+): boolean {
+  if (requestSignal.aborted) return true;
+  if (isNormalizedApiError(error) && error.isCancelled) return true;
+  if (isAxiosError(error) && error.code === 'ERR_CANCELED') return true;
+  return false;
 }
 
 function extractErrorMessage(error: unknown, fallbackMessage: string): string {
@@ -71,7 +102,9 @@ function isSessionStale(
   startUserId: string | null,
 ): boolean {
   const { sessionGeneration, user } = getState().auth;
-  return sessionGeneration !== startSession || (user?.id ?? null) !== startUserId;
+  return (
+    sessionGeneration !== startSession || (user?.id ?? null) !== startUserId
+  );
 }
 
 function staleError(): ResumeThunkError {
@@ -88,17 +121,24 @@ function handleThunkError(
   getState: () => ResumeThunkState,
   startSession: number,
   startUserId: string | null,
+  requestSignal: AbortSignal,
   rejectWithValue: (value: ResumeThunkError) => unknown,
 ) {
-  // Never mutate auth or resume state for a request from an older session.
-  if (isSessionStale(getState, startSession, startUserId)) {
+  // Never mutate auth or resume state for a cancelled request or older session.
+  if (
+    isCancelledRequest(error, requestSignal) ||
+    isSessionStale(getState, startSession, startUserId)
+  ) {
     return rejectWithValue(staleError());
   }
 
   if (isAccessDenied(error)) {
     dispatch(logout());
     return rejectWithValue({
-      message: extractErrorMessage(error, 'Session expired. Please sign in again.'),
+      message: extractErrorMessage(
+        error,
+        'Session expired. Please sign in again.',
+      ),
       kind: 'denied',
     });
   }
@@ -113,39 +153,47 @@ export const fetchResumesThunk = createAsyncThunk<
   { list: ResumeListData; rules: ResumeRules; ownerId: string | null },
   void,
   ThunkConfig
->('resume/fetchAll', async (_, { dispatch, getState, rejectWithValue, signal }) => {
-  const startSession = getState().auth.sessionGeneration;
-  const startUserId = getState().auth.user?.id ?? null;
+>(
+  'resume/fetchAll',
+  async (_, { dispatch, getState, rejectWithValue, signal }) => {
+    const startSession = getState().auth.sessionGeneration;
+    const startUserId = getState().auth.user?.id ?? null;
+    const requestSignal = combineAbortSignals(signal, sessionSignal());
 
-  try {
-    const [listResponse, rulesResponse] = await Promise.all([
-      resumeService.listResumes(signal),
-      resumeService.getRules(signal).catch(() => ({
-        data: { rules: DEFAULT_RESUME_RULES },
-      })),
-    ]);
+    try {
+      const [listResponse, rulesResponse] = await Promise.all([
+        resumeService.listResumes(requestSignal),
+        resumeService.getRules(requestSignal).catch(() => ({
+          data: { rules: DEFAULT_RESUME_RULES },
+        })),
+      ]);
 
-    if (isSessionStale(getState, startSession, startUserId)) {
-      return rejectWithValue(staleError());
+      if (
+        requestSignal.aborted ||
+        isSessionStale(getState, startSession, startUserId)
+      ) {
+        return rejectWithValue(staleError());
+      }
+
+      return {
+        list: listResponse.data,
+        rules: rulesResponse.data.rules,
+        ownerId: startUserId,
+      };
+    } catch (error) {
+      return handleThunkError(
+        error,
+        'Unable to load your resumes. Please try again.',
+        dispatch,
+        getState,
+        startSession,
+        startUserId,
+        requestSignal,
+        rejectWithValue,
+      ) as ReturnType<typeof rejectWithValue>;
     }
-
-    return {
-      list: listResponse.data,
-      rules: rulesResponse.data.rules,
-      ownerId: startUserId,
-    };
-  } catch (error) {
-    return handleThunkError(
-      error,
-      'Unable to load your resumes. Please try again.',
-      dispatch,
-      getState,
-      startSession,
-      startUserId,
-      rejectWithValue,
-    ) as ReturnType<typeof rejectWithValue>;
-  }
-});
+  },
+);
 
 export const uploadResumeThunk = createAsyncThunk<
   ResumeItem,
@@ -156,10 +204,14 @@ export const uploadResumeThunk = createAsyncThunk<
   async (file, { dispatch, getState, rejectWithValue, signal }) => {
     const startSession = getState().auth.sessionGeneration;
     const startUserId = getState().auth.user?.id ?? null;
+    const requestSignal = combineAbortSignals(signal, sessionSignal());
 
     try {
-      const response = await resumeService.uploadResume(file, signal);
-      if (isSessionStale(getState, startSession, startUserId)) {
+      const response = await resumeService.uploadResume(file, requestSignal);
+      if (
+        requestSignal.aborted ||
+        isSessionStale(getState, startSession, startUserId)
+      ) {
         return rejectWithValue(staleError());
       }
       return response.data.resume;
@@ -171,6 +223,7 @@ export const uploadResumeThunk = createAsyncThunk<
         getState,
         startSession,
         startUserId,
+        requestSignal,
         rejectWithValue,
       ) as ReturnType<typeof rejectWithValue>;
     }
@@ -192,10 +245,18 @@ export const replaceResumeThunk = createAsyncThunk<
   ) => {
     const startSession = getState().auth.sessionGeneration;
     const startUserId = getState().auth.user?.id ?? null;
+    const requestSignal = combineAbortSignals(signal, sessionSignal());
 
     try {
-      const response = await resumeService.replaceResume(resumeId, file, signal);
-      if (isSessionStale(getState, startSession, startUserId)) {
+      const response = await resumeService.replaceResume(
+        resumeId,
+        file,
+        requestSignal,
+      );
+      if (
+        requestSignal.aborted ||
+        isSessionStale(getState, startSession, startUserId)
+      ) {
         return rejectWithValue(staleError());
       }
       return { previousId: resumeId, resume: response.data.resume };
@@ -207,6 +268,7 @@ export const replaceResumeThunk = createAsyncThunk<
         getState,
         startSession,
         startUserId,
+        requestSignal,
         rejectWithValue,
       ) as ReturnType<typeof rejectWithValue>;
     }
@@ -225,10 +287,17 @@ export const activateResumeThunk = createAsyncThunk<
   async (resumeId, { dispatch, getState, rejectWithValue, signal }) => {
     const startSession = getState().auth.sessionGeneration;
     const startUserId = getState().auth.user?.id ?? null;
+    const requestSignal = combineAbortSignals(signal, sessionSignal());
 
     try {
-      const response = await resumeService.activateResume(resumeId, signal);
-      if (isSessionStale(getState, startSession, startUserId)) {
+      const response = await resumeService.activateResume(
+        resumeId,
+        requestSignal,
+      );
+      if (
+        requestSignal.aborted ||
+        isSessionStale(getState, startSession, startUserId)
+      ) {
         return rejectWithValue(staleError());
       }
       return response.data.resume;
@@ -240,6 +309,7 @@ export const activateResumeThunk = createAsyncThunk<
         getState,
         startSession,
         startUserId,
+        requestSignal,
         rejectWithValue,
       ) as ReturnType<typeof rejectWithValue>;
     }
@@ -249,19 +319,19 @@ export const activateResumeThunk = createAsyncThunk<
   },
 );
 
-export const deleteResumeThunk = createAsyncThunk<
-  string,
-  string,
-  ThunkConfig
->(
+export const deleteResumeThunk = createAsyncThunk<string, string, ThunkConfig>(
   'resume/delete',
   async (resumeId, { dispatch, getState, rejectWithValue, signal }) => {
     const startSession = getState().auth.sessionGeneration;
     const startUserId = getState().auth.user?.id ?? null;
+    const requestSignal = combineAbortSignals(signal, sessionSignal());
 
     try {
-      await resumeService.deleteResume(resumeId, signal);
-      if (isSessionStale(getState, startSession, startUserId)) {
+      await resumeService.deleteResume(resumeId, requestSignal);
+      if (
+        requestSignal.aborted ||
+        isSessionStale(getState, startSession, startUserId)
+      ) {
         return rejectWithValue(staleError());
       }
       return resumeId;
@@ -273,11 +343,50 @@ export const deleteResumeThunk = createAsyncThunk<
         getState,
         startSession,
         startUserId,
+        requestSignal,
         rejectWithValue,
       ) as ReturnType<typeof rejectWithValue>;
     }
   },
   {
     condition: (_, { getState }) => !isResumeMutating(getState()),
+  },
+);
+
+export const downloadResumeThunk = createAsyncThunk<
+  string,
+  ResumeItem,
+  ThunkConfig
+>(
+  'resume/download',
+  async (resume, { dispatch, getState, rejectWithValue, signal }) => {
+    const startSession = getState().auth.sessionGeneration;
+    const startUserId = getState().auth.user?.id ?? null;
+    const requestSignal = combineAbortSignals(signal, sessionSignal());
+
+    try {
+      const blob = await resumeService.downloadResume(resume.id, requestSignal);
+      if (
+        requestSignal.aborted ||
+        isSessionStale(getState, startSession, startUserId)
+      ) {
+        return rejectWithValue(staleError());
+      }
+      triggerResumeFileDownload(blob, resume.fileName);
+      return resume.id;
+    } catch (error) {
+      return handleThunkError(
+        error,
+        resume.scanStatus === 'INFECTED'
+          ? 'This resume is blocked for security reasons.'
+          : 'Unable to open resume. Please try again.',
+        dispatch,
+        getState,
+        startSession,
+        startUserId,
+        requestSignal,
+        rejectWithValue,
+      ) as ReturnType<typeof rejectWithValue>;
+    }
   },
 );

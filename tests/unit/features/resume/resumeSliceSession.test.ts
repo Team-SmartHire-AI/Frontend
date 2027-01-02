@@ -2,18 +2,25 @@ import { configureStore } from '@reduxjs/toolkit';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { logout, sessionRestored } from '../../../../src/features/auth/store/authSlice';
 import { refreshSessionThunk } from '../../../../src/features/auth/store/authThunk';
+import { endSessionRequests } from '../../../../src/services/api/session';
 import { resumeService } from '../../../../src/features/resume/services/resume.service';
 import {
   activateResumeThunk,
   deleteResumeThunk,
+  downloadResumeThunk,
   fetchResumesThunk,
   uploadResumeThunk,
 } from '../../../../src/features/resume/store/resumeThunk';
+import { triggerResumeFileDownload } from '../../../../src/features/resume/utils/downloadResumeFile';
 import type {
   ResumeItem,
   ResumeRules,
 } from '../../../../src/features/resume/types/resume.types';
 import { rootReducer } from '../../../../src/store/rootReducer';
+
+vi.mock('../../../../src/features/resume/utils/downloadResumeFile', () => ({
+  triggerResumeFileDownload: vi.fn(),
+}));
 
 vi.mock('../../../../src/features/resume/services/resume.service', () => ({
   resumeService: {
@@ -28,6 +35,7 @@ vi.mock('../../../../src/features/resume/services/resume.service', () => ({
 }));
 
 const mockedService = vi.mocked(resumeService);
+const mockedTriggerDownload = vi.mocked(triggerResumeFileDownload);
 
 const RULES: ResumeRules = {
   acceptedFormats: ['.pdf', '.docx'],
@@ -349,5 +357,139 @@ describe('resumeSlice session-aware request tracking', () => {
 
     expect(store.getState().resume.activatingId).toBeNull();
     expect(store.getState().resume.currentResume?.id).toBe('res-b');
+  });
+
+  it('aborts downloadResumeThunk on session end and never triggers download after logout or user switch', async () => {
+    let resolveDownload!: (value: Blob) => void;
+    let capturedSignal: AbortSignal | undefined;
+    const resumeA = makeResume('res-a', 'secret-a.pdf');
+
+    mockedService.downloadResume.mockImplementationOnce((_id, signal) => {
+      capturedSignal = signal;
+      return new Promise((resolve) => {
+        resolveDownload = resolve;
+      });
+    });
+
+    const store = createStore();
+    store.dispatch(
+      sessionRestored({
+        accessToken: 'token-a',
+        user: {
+          id: 'user-a',
+          name: 'User A',
+          email: 'a@example.test',
+          role: 'CANDIDATE',
+          status: 'ACTIVE',
+        },
+      }),
+    );
+
+    const pendingDownload = store.dispatch(downloadResumeThunk(resumeA));
+    expect(store.getState().resume.downloadingId).toBe('res-a');
+    expect(capturedSignal?.aborted).toBe(false);
+
+    // Session ends (logout + request cancellation) and User B signs in
+    endSessionRequests();
+    expect(capturedSignal?.aborted).toBe(true);
+    store.dispatch(logout());
+    store.dispatch(
+      sessionRestored({
+        accessToken: 'token-b',
+        user: {
+          id: 'user-b',
+          name: 'User B',
+          email: 'b@example.test',
+          role: 'CANDIDATE',
+          status: 'ACTIVE',
+        },
+      }),
+    );
+
+    // Even if the stale network promise resolves afterward, no download fires
+    resolveDownload(new Blob(['%PDF-1.7'], { type: 'application/pdf' }));
+    const result = await pendingDownload;
+
+    expect(result.meta.requestStatus).toBe('rejected');
+    expect(mockedTriggerDownload).not.toHaveBeenCalled();
+    expect(store.getState().resume.downloadingId).toBeNull();
+    expect(store.getState().resume.error).toBeNull();
+    expect(store.getState().auth.user?.id).toBe('user-b');
+  });
+
+  it('triggers file download and clears downloadingId when session remains active', async () => {
+    const resumeA = makeResume('res-a', 'cv-a.pdf');
+    const fileBlob = new Blob(['%PDF-1.7'], { type: 'application/pdf' });
+    mockedService.downloadResume.mockResolvedValueOnce(fileBlob);
+
+    const store = createStore();
+    store.dispatch(
+      sessionRestored({
+        accessToken: 'token-a',
+        user: {
+          id: 'user-a',
+          name: 'User A',
+          email: 'a@example.test',
+          role: 'CANDIDATE',
+          status: 'ACTIVE',
+        },
+      }),
+    );
+
+    const result = await store.dispatch(downloadResumeThunk(resumeA));
+
+    expect(result.meta.requestStatus).toBe('fulfilled');
+    expect(mockedService.downloadResume).toHaveBeenCalledWith(
+      'res-a',
+      expect.any(AbortSignal),
+    );
+    expect(mockedTriggerDownload).toHaveBeenCalledWith(fileBlob, 'cv-a.pdf');
+    expect(store.getState().resume.downloadingId).toBeNull();
+  });
+
+  it('aborts fetchResumesThunk request signal when endSessionRequests is called', async () => {
+    let capturedSignal: AbortSignal | undefined;
+    let resolveList!: (value: unknown) => void;
+    mockedService.listResumes.mockImplementationOnce((signal) => {
+      capturedSignal = signal;
+      return new Promise((resolve) => {
+        resolveList = resolve as (value: unknown) => void;
+      });
+    });
+
+    const store = createStore();
+    store.dispatch(
+      sessionRestored({
+        accessToken: 'token-a',
+        user: {
+          id: 'user-a',
+          name: 'User A',
+          email: 'a@example.test',
+          role: 'CANDIDATE',
+          status: 'ACTIVE',
+        },
+      }),
+    );
+
+    const pending = store.dispatch(fetchResumesThunk());
+    expect(capturedSignal?.aborted).toBe(false);
+
+    endSessionRequests();
+    expect(capturedSignal?.aborted).toBe(true);
+
+    resolveList({
+      success: true,
+      message: 'ok',
+      data: {
+        resumes: [makeResume('res-a', 'a.pdf')],
+        currentResume: makeResume('res-a', 'a.pdf'),
+        totalCount: 1,
+        maxResumesPerUser: 5,
+      },
+    });
+    const result = await pending;
+
+    expect(result.meta.requestStatus).toBe('rejected');
+    expect(store.getState().resume.resumes).toEqual([]);
   });
 });

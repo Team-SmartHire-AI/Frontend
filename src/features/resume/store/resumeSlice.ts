@@ -11,6 +11,7 @@ import type { ResumeState } from '../types/resume.types';
 import {
   activateResumeThunk,
   deleteResumeThunk,
+  downloadResumeThunk,
   fetchResumesThunk,
   replaceResumeThunk,
   uploadResumeThunk,
@@ -67,9 +68,6 @@ const resumeSlice = createSlice({
     },
     clearResumeSuccess(state) {
       state.successMessage = null;
-    },
-    setDownloadingResumeId(state, action: { payload: string | null }) {
-      state.downloadingId = action.payload;
     },
     resetResumeState(state) {
       return resetForNewSession(state);
@@ -206,6 +204,23 @@ const resumeSlice = createSlice({
         state.error =
           action.payload?.message ?? 'Failed to delete resume. Please try again.';
       })
+      .addCase(downloadResumeThunk.pending, (state, action) => {
+        trackRequest(state, action.meta.requestId);
+        state.downloadingId = action.meta.arg.id;
+        state.error = null;
+      })
+      .addCase(downloadResumeThunk.fulfilled, (state, action) => {
+        if (!consumeCurrentSessionRequest(state, action.meta.requestId)) return;
+        state.downloadingId = null;
+      })
+      .addCase(downloadResumeThunk.rejected, (state, action) => {
+        if (!consumeCurrentSessionRequest(state, action.meta.requestId)) return;
+        if (action.meta.aborted || action.payload?.kind === 'stale') return;
+        state.downloadingId = null;
+        state.error =
+          action.payload?.message ??
+          'Unable to open resume. Please try again.';
+      })
       // Centralized cleanup across session termination or account changes.
       // Incrementing sessionVersion guarantees pending responses from an older
       // session are discarded instead of repopulating the next user's state.
@@ -235,7 +250,6 @@ export const {
   setResumeError,
   clearResumeError,
   clearResumeSuccess,
-  setDownloadingResumeId,
   resetResumeState,
 } = resumeSlice.actions;
 export default resumeSlice.reducer;
